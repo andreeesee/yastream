@@ -1,0 +1,56 @@
+services:
+  yastream:
+    image: andreeesee/yastream-arm:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: yastream
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Auto-connects to the provisioned PostgreSQL container on the internal network
+      - DATABASE_URL=postgresql://yastream:yastreampass@yastream-db:5432/yastream
+      - DATABASE_ENABLED=1
+    depends_on:
+      yastream-db:
+        condition: service_healthy
+    networks:
+      - aio_net
+    ports:
+      - "55913:55913"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.yastream.rule=Host(`${YASTREAM_HOSTNAME?}`)"
+      - "traefik.http.routers.yastream.entryPoints=websecure"
+      - "traefik.http.routers.yastream.tls.certresolver=letsencrypt"
+      - "traefik.http.services.yastream.loadbalancer.server.port=55913"
+      - "com.centurylinklabs.watchtower.enable=true"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:55913/manifest.json"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  yastream-db:
+    image: postgres:16-alpine
+    container_name: yastream-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: yastream
+      POSTGRES_PASSWORD: yastreampass
+      POSTGRES_DB: yastream
+    volumes:
+      - ${DOCKER_DATA_DIR}/yastream/postgres:/var/lib/postgresql/data
+    networks:
+      - aio_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yastream -d yastream"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  aio_net:
+    external: true
