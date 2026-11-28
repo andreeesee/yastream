@@ -13,7 +13,7 @@ const envSchema = z.object({
   MATCH_IGNORES: z
     .string()
     .transform((str) => JSON.parse(str))
-    .pipe(z.array(z.url()))
+    .pipe(z.array(z.string()))
     .default(["uncut", "uncut version", "uncut ver."]),
 
   // Optional key
