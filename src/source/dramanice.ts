@@ -105,7 +105,7 @@ export class DramaniceScraper extends BaseProvider {
           results.push({
             title: cleanTitle,
             url: cleanUrl,
-            poster: poster,
+            ...(poster ? { poster } : {}),
           });
         }
       }
@@ -345,7 +345,7 @@ export class DramaniceScraper extends BaseProvider {
 
       const targetEpisode = episode ?? 1;
       const streamKey = `streams:${type}:${this.name}:${title}:${season ?? 1}:${targetEpisode}`;
-      const cached = cache.get<Stream[]>(streamKey);
+      const cached = cache.get(streamKey);
       if (cached) return cached;
 
       // 1. Search Dramanice
@@ -357,7 +357,7 @@ export class DramaniceScraper extends BaseProvider {
 
       // 2. Fuzzy match title
       const matched = matchTitle(searchItems, title);
-      const targetDrama = matched?.[0]?.item || searchItems[0];
+      const targetDrama = matched?.[0] || searchItems[0];
       if (!targetDrama) return [];
 
       this.logger.log(`Matched drama: ${targetDrama.title} -> ${targetDrama.url}`);
@@ -398,9 +398,9 @@ export class DramaniceScraper extends BaseProvider {
         return stream;
       });
 
-      // Cache streams for 12 hours
+      // Cache streams
       if (streams.length > 0) {
-        cache.set(streamKey, streams, TTL_MS.DAY / 2);
+        cache.set(streamKey, streams, TTL_MS.stream);
       }
 
       return streams;
