@@ -116,6 +116,7 @@ const baseManifest: Manifest = {
     Prefix.IDRAMA,
     Prefix.KISSKH,
     Prefix.ONETOUCHTV,
+    Prefix.DRAMANICE,
     // Prefix.MKVDRAMA,
   ],
   types: ["movie", "series"],
@@ -147,6 +148,7 @@ export function buildManifest(config?: UserConfig) {
         Prefix.IDRAMA,
         Prefix.KISSKH,
         Prefix.ONETOUCHTV,
+    Prefix.DRAMANICE,
         // Prefix.MKVDRAMA,
       ],
     };
