@@ -18,6 +18,7 @@ import {
 import { EProviderContent } from "../db/schema/provider_content.js";
 import { registerMkvdramaJobRunner, startCronJob } from "../service/job/job.js";
 import ProviderService from "../service/provider/provider-service.js";
+import { DramaniceScraper } from "../source/dramanice.js";
 import { IDramaScraper } from "../source/idrama.js";
 import { KissKHScraperr } from "../source/kisskh.js";
 import { KkphimScraper } from "../source/kkphim.js";
@@ -39,11 +40,13 @@ const kkphim = new KkphimScraper(Provider.KKPHIM);
 const ophim = new OphimScraper(Provider.OPHIM);
 const onetouchtv = new OnetouchtvScrapper(Provider.ONETOUCHTV);
 const mkvdrama = new MkvdramaScraper(Provider.MKVDRAMA);
+const dramanice = new DramaniceScraper(Provider.DRAMANICE);
 registerMkvdramaJobRunner(mkvdrama);
 startCronJob();
 const providers: BaseProvider[] = [
   kisskh,
   onetouchtv,
+  dramanice,
   idrama,
   kkphim,
   ophim,

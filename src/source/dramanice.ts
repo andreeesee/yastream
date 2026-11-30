@@ -6,54 +6,407 @@ import {
   Stream,
   Subtitle,
 } from "@stremio-addon/sdk";
-import CryptoJS from "crypto-js";
+import crypto from "crypto";
 import { Prefix, UserConfig } from "../lib/manifest.js";
+import { axiosGet } from "../utils/axios.js";
+import { cache, TTL_MS } from "../utils/cache.js";
+import { formatStreamTitle } from "../utils/format.js";
+import { matchTitle, Search } from "../utils/fuse.js";
+import { getMediaflowproxyM3u8Url } from "../utils/mediaflowproxy.js";
 import { ContentDetail } from "./meta.js";
-import { BaseProvider } from "./provider.js";
+import { BaseProvider, Provider } from "./provider.js";
+
+interface DramaniceSearchItem extends Search {
+  url: string;
+  poster?: string;
+}
+
+interface DecryptedSource {
+  file: string;
+  type: string;
+  label?: string;
+}
 
 export class DramaniceScraper extends BaseProvider {
-  supportedPrefix: Prefix[] = [Prefix.IMDB, Prefix.TMDB, Prefix.TVDB];
-  baseUrl = "https://dramanicee.lat";
+  supportedPrefix: Prefix[] = [
+    Prefix.IMDB,
+    Prefix.TMDB,
+    Prefix.TVDB,
+    Prefix.DRAMANICE,
+  ];
+  baseUrl = "https://dramanice.cl";
 
-  async searchCatalog(): Promise<MetaPreview[]> {
-    throw new Error("Method not implemented.");
+  constructor(name: Provider = Provider.DRAMANICE) {
+    super(name);
   }
+
+  async searchCatalog(
+    args: CatalogHandlerArgs,
+    config: UserConfig,
+  ): Promise<MetaPreview[]> {
+    return [];
+  }
+
   async getCatalog(
     args: CatalogHandlerArgs,
     config: UserConfig,
   ): Promise<MetaPreview[]> {
-    throw new Error("Method not implemented.");
+    return [];
   }
+
   async getMeta(
     content: ContentDetail,
     type: ContentType,
   ): Promise<MetaDetail | null> {
-    throw new Error("Method not implemented.");
+    return null;
   }
-  async getStreams(content: ContentDetail): Promise<Stream[]> {
-    throw new Error("Method not implemented.");
+
+  async getSubtitles(content: ContentDetail): Promise<Subtitle[]> {
+    return [];
   }
-  getSubtitles(content: ContentDetail): Promise<Subtitle[]> {
-    throw new Error("Method not implemented.");
+
+  /**
+   * Search for dramas on Dramanice by title
+   */
+  async searchDramanice(title: string): Promise<DramaniceSearchItem[]> {
+    try {
+      const searchUrl = `${this.baseUrl}/?keyword_search=${encodeURIComponent(title)}`;
+      this.logger.log(`Searching Dramanice: ${searchUrl}`);
+      const html = await axiosGet<string>(searchUrl, {
+        headers: {
+          ...this.headers,
+          Referer: this.baseUrl,
+        },
+      });
+
+      if (!html) return [];
+
+      const results: DramaniceSearchItem[] = [];
+      // Match each list item inside <ul class="items">
+      const itemRegex =
+        /<li[^>]*class=["'][^"']*SUB[^"']*["'][^>]*>[\s\S]*?<a\s+[^>]*href=["']([^"']+)["'][^>]*title=["']([^"']+)["'][\s\S]*?(?:data-src=["']([^"']+)["'])?[\s\S]*?<\/li>/gi;
+      let match: RegExpExecArray | null;
+
+      while ((match = itemRegex.exec(html)) !== null) {
+        const rawHref = match[1];
+        const rawTitle = match[2];
+        const poster = match[3];
+
+        if (rawHref && rawTitle) {
+          const cleanUrl = rawHref.startsWith("http")
+            ? rawHref
+            : `${this.baseUrl}${rawHref.startsWith("/") ? "" : "/"}${rawHref}`;
+          // Clean title: remove "Episode XX" and "(YEAR)" for better fuzzy matching
+          const cleanTitle = rawTitle
+            .replace(/\s*episode\s*\d+/i, "")
+            .replace(/\s*\(\d{4}\)/g, "")
+            .trim();
+
+          results.push({
+            title: cleanTitle,
+            url: cleanUrl,
+            poster: poster,
+          });
+        }
+      }
+
+      // Deduplicate results by URL
+      const uniqueResults = Array.from(
+        new Map(results.map((item) => [item.url, item])).values(),
+      );
+      return uniqueResults;
+    } catch (err) {
+      this.logger.error(`Error searching Dramanice for "${title}": ${err}`);
+      return [];
+    }
+  }
+
+  /**
+   * Resolve the specific episode page URL from a drama's main or episode page
+   */
+  async getEpisodeUrl(
+    dramaPageUrl: string,
+    targetEpisode: number,
+  ): Promise<string | null> {
+    try {
+      // Check if URL already has the target episode in its slug
+      const epPattern = new RegExp(`-episode-${targetEpisode}/?$`, "i");
+      if (epPattern.test(dramaPageUrl)) {
+        return dramaPageUrl;
+      }
+
+      const html = await axiosGet<string>(dramaPageUrl, {
+        headers: {
+          ...this.headers,
+          Referer: this.baseUrl,
+        },
+      });
+
+      if (!html) return dramaPageUrl;
+
+      // Extract all episode links from the episode container
+      const epLinkRegex =
+        /<a\s+[^>]*href=["']([^"']+)["'][^>]*title=["'][^"']*["'][^>]*>[\s\S]*?<span>\s*EP\s*(\d+)\s*<\/span>/gi;
+      let match: RegExpExecArray | null;
+
+      while ((match = epLinkRegex.exec(html)) !== null) {
+        const epHref = match[1];
+        const epNum = parseInt(match[2] ?? "0", 10);
+        if (epNum === targetEpisode && epHref) {
+          return epHref.startsWith("http")
+            ? epHref
+            : `${this.baseUrl}${epHref.startsWith("/") ? "" : "/"}${epHref}`;
+        }
+      }
+
+      // Fallback: search for any link ending with -episode-{targetEpisode}/
+      const fallbackRegex = new RegExp(
+        `href=["']([^"']*-episode-${targetEpisode}/?)["']`,
+        "i",
+      );
+      const fallbackMatch = html.match(fallbackRegex);
+      if (fallbackMatch?.[1]) {
+        const fallbackHref = fallbackMatch[1];
+        return fallbackHref.startsWith("http")
+          ? fallbackHref
+          : `${this.baseUrl}${fallbackHref.startsWith("/") ? "" : "/"}${fallbackHref}`;
+      }
+
+      // If only 1 episode exists or it's a movie, return current page
+      return dramaPageUrl;
+    } catch (err) {
+      this.logger.error(`Error resolving episode URL from ${dramaPageUrl}: ${err}`);
+      return dramaPageUrl;
+    }
+  }
+
+  /**
+   * Decrypt AES payload inside player.dramavideo.se
+   */
+  private decryptPayload(html: string): DecryptedSource[] {
+    try {
+      const encDataMatch = html.match(/encData\s*=\s*["']([^"']+)["']/);
+      const keyHexMatch = html.match(/keyHex\s*=\s*["']([^"']+)["']/);
+      const ivHexMatch = html.match(/ivHex\s*=\s*["']([^"']+)["']/);
+
+      if (!encDataMatch?.[1] || !keyHexMatch?.[1] || !ivHexMatch?.[1]) {
+        return [];
+      }
+
+      const encData = encDataMatch[1];
+      const keyHex = keyHexMatch[1];
+      const ivHex = ivHexMatch[1];
+
+      const key = Buffer.from(keyHex, "hex");
+      const iv = Buffer.from(ivHex, "hex");
+
+      const decipher = crypto.createDecipheriv("aes-256-cbc", key, iv);
+      const decrypted = Buffer.concat([
+        decipher.update(Buffer.from(encData, "base64")),
+        decipher.final(),
+      ]);
+
+      const decryptedHtml = decrypted.toString("utf8");
+
+      // Extract JSON sources
+      const sourcesMatch = decryptedHtml.match(
+        /sources\s*=\s*JSON\.parse\(`([^`]+)`\)/,
+      );
+      if (sourcesMatch?.[1]) {
+        const sources: DecryptedSource[] = JSON.parse(sourcesMatch[1]);
+        return sources;
+      }
+      return [];
+    } catch (err) {
+      this.logger.error(`Decryption failed in Dramanice player: ${err}`);
+      return [];
+    }
+  }
+
+  /**
+   * Fetch and decrypt stream sources from an episode page
+   */
+  async resolveStreams(
+    episodePageUrl: string,
+    config: UserConfig,
+  ): Promise<DecryptedSource[]> {
+    try {
+      this.logger.log(`Fetching episode page: ${episodePageUrl}`);
+      const epHtml = await axiosGet<string>(episodePageUrl, {
+        headers: {
+          ...this.headers,
+          Referer: this.baseUrl,
+        },
+      });
+
+      if (!epHtml) return [];
+
+      // 1. Look for embed URL (dramavideo.se/watch?v=...)
+      let embedUrl: string | null = null;
+      const iframeMatch = epHtml.match(
+        /<iframe[^>]+(?:data-src|src)=["']([^"']*dramavideo\.se[^"']*)["']/i,
+      );
+      if (iframeMatch?.[1]) {
+        embedUrl = iframeMatch[1];
+      } else {
+        const serverMatch = epHtml.match(
+          /data-video=["']([^"']*dramavideo\.se[^"']*)["']/i,
+        );
+        if (serverMatch?.[1]) {
+          embedUrl = serverMatch[1];
+        }
+      }
+
+      if (!embedUrl) {
+        this.logger.warn(`No dramavideo embed found on ${episodePageUrl}`);
+        return [];
+      }
+
+      this.logger.log(`Found embed URL: ${embedUrl}`);
+
+      // 2. Fetch dramavideo watch page
+      const watchHtml = await axiosGet<string>(embedUrl, {
+        headers: {
+          ...this.headers,
+          Referer: this.baseUrl,
+        },
+      });
+
+      if (!watchHtml) return [];
+
+      // 3. Extract linkserver items (data-video & data-provider)
+      const linkserverRegex =
+        /<li[^>]*class=["'][^"']*linkserver[^"']*["'][^>]*data-provider=["']([^"']+)["'][^>]*data-video=["']([^"']+)["']/gi;
+      let lsMatch: RegExpExecArray | null;
+      const servers: { provider: string; video: string }[] = [];
+
+      while ((lsMatch = linkserverRegex.exec(watchHtml)) !== null) {
+        const provider = lsMatch[1];
+        const video = lsMatch[2];
+        if (provider && video) {
+          servers.push({ provider, video });
+        }
+      }
+
+      // Also support reverse attribute order
+      if (servers.length === 0) {
+        const reverseRegex =
+          /<li[^>]*class=["'][^"']*linkserver[^"']*["'][^>]*data-video=["']([^"']+)["'][^>]*data-provider=["']([^"']+)["']/gi;
+        while ((lsMatch = reverseRegex.exec(watchHtml)) !== null) {
+          const video = lsMatch[1];
+          const provider = lsMatch[2];
+          if (provider && video) {
+            servers.push({ provider, video });
+          }
+        }
+      }
+
+      if (servers.length === 0) {
+        this.logger.warn(`No linkservers found on ${embedUrl}`);
+        return [];
+      }
+
+      const allSources: DecryptedSource[] = [];
+
+      // 4. Decrypt player from each server
+      for (const s of servers) {
+        const playerUrl = `https://player.dramavideo.se/?id=${encodeURIComponent(s.video)}&sv=${encodeURIComponent(s.provider)}`;
+        this.logger.log(`Fetching player URL: ${playerUrl}`);
+        const playerHtml = await axiosGet<string>(playerUrl, {
+          headers: {
+            ...this.headers,
+            Referer: embedUrl,
+          },
+        });
+
+        if (playerHtml) {
+          const sources = this.decryptPayload(playerHtml);
+          allSources.push(...sources);
+        }
+      }
+
+      return allSources;
+    } catch (err) {
+      this.logger.error(`Error resolving streams from ${episodePageUrl}: ${err}`);
+      return [];
+    }
+  }
+
+  /**
+   * Main getStreams implementation conforming to BaseProvider
+   */
+  async getStreams(
+    content: ContentDetail,
+    config: UserConfig,
+  ): Promise<Stream[]> {
+    try {
+      const { title, year, season, episode, type } = content;
+      if (!title) return [];
+
+      const targetEpisode = episode ?? 1;
+      const streamKey = `streams:${type}:${this.name}:${title}:${season ?? 1}:${targetEpisode}`;
+      const cached = cache.get<Stream[]>(streamKey);
+      if (cached) return cached;
+
+      // 1. Search Dramanice
+      const searchItems = await this.searchDramanice(title);
+      if (searchItems.length === 0) {
+        this.logger.log(`No Dramanice results for "${title}"`);
+        return [];
+      }
+
+      // 2. Fuzzy match title
+      const matched = matchTitle(searchItems, title);
+      const targetDrama = matched?.[0]?.item || searchItems[0];
+      if (!targetDrama) return [];
+
+      this.logger.log(`Matched drama: ${targetDrama.title} -> ${targetDrama.url}`);
+
+      // 3. Resolve target episode page
+      const episodeUrl = await this.getEpisodeUrl(targetDrama.url, targetEpisode);
+      if (!episodeUrl) return [];
+
+      // 4. Resolve and decrypt streams
+      const rawSources = await this.resolveStreams(episodeUrl, config);
+      if (rawSources.length === 0) return [];
+
+      // 5. Wrap streams with MediaFlow-Proxy
+      const streams: Stream[] = rawSources.map((src, index) => {
+        const quality = src.label || "720p HD";
+        const proxyUrl = getMediaflowproxyM3u8Url(src.file, config, {
+          Referer: "https://player.dramavideo.se/",
+          "User-Agent": this.headers["User-Agent"] || "Mozilla/5.0",
+        });
+
+        const displayTitle = formatStreamTitle(
+          `${title} [${quality}]`,
+          year,
+          season,
+          targetEpisode,
+        );
+
+        const stream: Stream = {
+          name: `${this.displayName}\n${quality}`,
+          description: displayTitle,
+          url: proxyUrl,
+          behaviorHints: {
+            notWebReady: false,
+            bingeGroup: `${this.displayName}-${quality}`,
+            filename: `${title}-E${targetEpisode}-${quality}.m3u8`,
+          },
+        };
+        return stream;
+      });
+
+      // Cache streams for 12 hours
+      if (streams.length > 0) {
+        cache.set(streamKey, streams, TTL_MS.DAY / 2);
+      }
+
+      return streams;
+    } catch (err) {
+      this.logger.error(`Failed to get streams for ${content.title}: ${err}`);
+      return [];
+    }
   }
 }
-// Data extracted from your script
-const encData =
-  "zpWGIXxSu9d9W1cuJqIH/IB0geekhOca+iPOhgoSV4Vg9E4hJGb3xZYyaFFhJQ7js1KLZpvlQaTdv70QowtZmaKh1sx1wdgx5bkOzvhwojXeqjacyTozU7+UQh/m3MtrYBkgw6QQBksMlBeoBscNK5ss7+8v4bud5MMjGOqnX8Ti8ooDIOqljFH6bOKYwdkzavXOl6HqS/1RPZl21KICfNw62qq7+gy3iFW57oG5msql31hTADvkmA+Seg/q5r0LevtBh1yGjfeElchHo51WkaFWlGTHPGwFmupQi+agVblSYMz3RB0li2ThtcTffPR1oaWDFVuXPG1IaYdmjxJk8xkdQsrqVIjnhOagpdL18wWR6k0JoX6uT4sNm1W65pkW6C+OHBN1SbGyeZdNVD7abHF1MHNlyxNEzSu76OeIYWF4w6svM0cvxxorLiouiO6qgGQv9uarqwr2zY1qVwgObFuMmjULokXcgx2jjhR7sVMtcvkHSnlb9NUuENKnuAcksAftjpH+mBL/W6qIZCpPazjmEowtU/98KLHEXlt/hhO4ozX6PUIQMub8KODTUXai/LT09Oe+zkuJ8gn+Jc4xxEKcoIWTLq209i2VYv+//PieBX4gvE9V2tmb5mw/teQwr/8PpcPqNQHFemDam8vIj4mydUU+zG5XZqFMVJMberggL+osKOMfmeemls4hmSn616EYGraCyQBIvO++1oTVzUZDHED1mAcrqQesXt0IVbRmAXM/YrfTS5Ou0Zgv4FYEQabKUppfr6I36dSKVugI0YS3lPv0taQLtRoZAAqO4/Z33PIc4zkBv6TspG9ms0IbYLEp39KIGq1CWY6g9MQatO/1vNWuMcOuE56iVK8ykUIEwO9x7eQh/1pRcpIHrvmMrjjdXnGO7Llu99joAZ2aIzH+l2tbfPQjffrxsq5E1vEhO/ERp1qq1FioTV1RQZIk2T/Z5mcJ0cBeWoX/0BjnwITcNA8odrE+o1zhujulJ1RHVv55QjRr7VkoDIm5UZ8q3yts98ly0Koa6r0T9HDPu+Rdw1gWECb25ckR5eG9WQ9QB9+WxqrmB19Wvmtba02pHueKmvLYYespvEpFJjFRA7FiqLTYIEwAAAFi/onT8wk7606zG7Fd2rFjSjYHU566TC8N7WWDjMinBfbuWvVbQ/KLxSgzkcoBu2kCku5pqy7806e+eZrbUk2jSjBh/97cycByAMcl+N2JDsyGP36I/E46aSBSHFqCt3Wvmluj/52F2f45PE3R8qtJ0SiPjyhHi+4233NkD7FxTaDUgVUkZD6WJJchGA6pybIKAVUJpmg8KqnlCVnEqnocsUAI+/LypgCg5pFz29rIok5Y0ET9lQAjb6gxiGCgsLbsKWuIoUjFd/gBKE0Y8di3WNAO4o2GvCoB5hXyU3xM6CSZnRJvBd+GKsiuwABjriMjwZIxNFRc6spC6JiqSIULVTN+k+Gyxvp9lkc8u0QQPcUlduVVJtyY4oFHdWg5JPF296iVATcgc6jun8MkfFFWMvxLMI1PrWaDdhF9Y3TOtu++oYn/xdPuFVv7hayd4nX8Bdcqt2Z2+/rYV9dH8yn6P+8/YM3NThgB00uRwSTK2vJLr+1xKRPBdew0xvvvfDjtFVmy17F1d5GI6ATMcbiTQSSEGzLjDeyKJk+4XAXstLciz83JzzvIpgsy/N9hkGnmfLDpACVi+bfdot1EkC3pBWMqk5YVY9SjV+3+XwlCyddmJxqvrbGmQniBrS3lEFbSFQZse04oLRUWdi398oaYCIvBpjyyjfbBPLawWfaRfW3aku24NTgNjKKlNjwFuQqN2nIkCI1N4HCdLRX9ncJVb9ulD6WNOuE66vUSrjQjUm0rcvtjR8l9uACLetyDJEwiDGHIaGmgiomsqniFxZ26+RJLvFEyA5Hz63nH7mZ4JB+DjVy2im7vqT7tWs31Pb+wLQLw2+kVQq1KqH0W7uPG1HUUEnCauiHBuf1mPe8Da+Y+7RDmhaORMJBrp6/EHlRuXep/cwEomVAx6+uSgd1jzZqdUBLq/aV6/or+8LZKmqmNSorIbBod0cof9Ed/OKcweju7M8VgrDQ1qdyyKF47l/xunw04mu9H9aXa+Rs6TSYXPJEfphFzcX9EhUEwprXJNnf1XS/WptXkgz0x/BQl4H6aPnCJEsQaZLH8x3NIDnTBHTmjW4ga+Y7LEcuV3XNR5F8dR284PG0QxTTx0Y9KHjkRHSC5cD5PLfLawUaNkKEYbkz4QEGqnGOEuz0qDY/BbC5NBGn5M7ZutFID2uLTVcjprbF/x37xodDqaKRaEbRU+8m8mXOMT4pOlJJdr0I49Mq+T75YeKlf11SUSRLX6g2+gTxD3qI0dSlZlVyJ1QeUGfj6nEZIBB+GnE46F6t4qsTtJqDTUghMtHBHt8yE2z+R3DkwldAOGqvB69vWZLsg2rRCURhavlGHbePUgqXEzR+PdlodHdfiBVWWVXLL7qzOZMAJ5kqKuvEXBNc5CkTUTOmSXHV54uSRYWKregB9g6F3LEQfperj7/xYcNzmWORMQi7r5dy0XN8Trek/Dw5Zv2qVqfhlgm/eY3HBsR+/1p6XK9KC3N5kUvRyOjrfx3Xq45d2hJkISXU1gaKqwn/GIKQmxw8mecNu5Y525tOrPOR+osTKCMB3Etu7fwBFZvYUjhTNDaTvjh8zAqvtbjWSJKg+JqojM1ynhqmC8aTsCBgcEHFDELKzbae2KmR2U+OAfxSCUS+Whff5K1v8E47tqFBTmdGzD8ymSaDTOcK80dE/qBnwnkEUpNQUHh02hiYo5ikV+sjRVu4R8d2S8WfPKtCkN9ifA7YeyWbPUFHlUXKk3QrM7bvUvJwtkr1D0UFyLf3xayrwhew+xpt6ItaajsuOYWyDFilTM4Re3daYrVa5/ZOeAGuA+GI/uwd997JgNZatjJpvPKXLnHDZWS1FCRBUz+uMLLo9tF2E375Y1QsrfTHxDAdxe6wDlAH/AsoMn7YeslKgVQUumHq4X1OmpgHEaXwVgv5UL7TkMJYxDZcW0qf57GF5GwgJMyVXo+gN8PiMtiLsxMIjHo+b/rm2SOmCdzvkoR69wjOiC+4kmU3Jv8HfAM3+ErOV385dob3TNjGuHYVx7h/dAZlfLSWSE0YcOmWj/SslxPuR7o3+fZTMfXBwnq4yJCqJf7puhGtnJUfJVCsEXmlROPiYj4Tr4v4kyM58wng6l54sHpQOkVvzILbKH5eLtb+Rd9q4RDkRBY4Ghb3b3UDKzok/S2Vhw3kc6NQqr2fdQHm1tK91zXegvLJMoue7Y2Or/BgerzW7Ak0r";
-const keyHex =
-  "845b40060ae138a1ce4fdb5b4c958d8d8f08a5c3db2e6f837655f39a92dde4df";
-const ivHex = "5cccc22a5a07c1b209400ce33e323c96";
-
-const key = CryptoJS.enc.Hex.parse(keyHex);
-const iv = CryptoJS.enc.Hex.parse(ivHex);
-
-const decrypted = CryptoJS.AES.decrypt(encData, key, {
-  iv: iv,
-  mode: CryptoJS.mode.CBC,
-  padding: CryptoJS.pad.Pkcs7,
-});
-
-const decryptedHtml = decrypted.toString(CryptoJS.enc.Utf8);
-
-// The m3u8 link will be inside the source or file parameter in the decrypted HTML
-console.log(decryptedHtml);

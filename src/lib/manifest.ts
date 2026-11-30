@@ -35,6 +35,7 @@ export enum Prefix {
   KISSKH = "kisskh",
   ONETOUCHTV = "onetouchtv",
   MKVDRAMA = "mkvdrama",
+  DRAMANICE = "dramanice",
 }
 
 export const defaultCatalogs = [
@@ -56,11 +57,13 @@ export const defaultConfig: UserConfig = {
   catalog: [
     Provider.KISSKH,
     Provider.ONETOUCHTV,
+    Provider.DRAMANICE,
     // Provider.MKVDRAMA
   ],
   stream: [
     Provider.KISSKH,
     Provider.ONETOUCHTV,
+    Provider.DRAMANICE,
     // Provider.MKVDRAMA
   ],
   catalogs: defaultCatalogs,

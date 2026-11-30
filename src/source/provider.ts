@@ -18,6 +18,7 @@ export enum Provider {
   OPHIM = "ophim",
   ONETOUCHTV = "onetouchtv",
   MKVDRAMA = "mkvdrama",
+  DRAMANICE = "dramanice",
   TMDB = "tmdb",
   TVDB = "tvdb",
 }
