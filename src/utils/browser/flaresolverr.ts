@@ -113,17 +113,36 @@ export async function postFlareSolverr(
   }
 }
 
+const sessionQueues = new Map<string, Promise<unknown>>();
+
 export async function sendFlareSolverr(
   payload: RequestPayload,
 ): Promise<FlareSolverrResponse> {
   const c = getClient();
   if (!c) throw new FlareSolverrError("FlareSolverr not available");
 
-  const res = await c.post<FlareSolverrResponse>("", payload);
-  if (res.data.status !== "ok") {
-    throw new FlareSolverrError(`Request failed: ${res.data.message}`);
+  const exec = async () => {
+    const res = await c.post<FlareSolverrResponse>("", payload);
+    if (res.data.status !== "ok") {
+      throw new FlareSolverrError(`Request failed: ${res.data.message}`);
+    }
+    return res.data;
+  };
+
+  if (!payload.session) {
+    return exec();
   }
-  return res.data;
+
+  const prev = sessionQueues.get(payload.session) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(exec);
+  sessionQueues.set(payload.session, next);
+  try {
+    return await next;
+  } finally {
+    if (sessionQueues.get(payload.session) === next) {
+      sessionQueues.delete(payload.session);
+    }
+  }
 }
 
 function getClient(): AxiosInstance | null {
@@ -175,6 +194,14 @@ export function convertToCookieData(cookie: FlareSolverrCookie): CookieData {
 }
 
 export function parseDataFromFlaresolverr(html: string) {
+  const trimmed = html.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      // fall through to HTML parsing
+    }
+  }
   const $ = load(html);
   const text = $("pre").text().trim();
   if (!text) {
