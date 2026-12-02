@@ -1,4 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 import { EStream } from "../db/schema/stream.js";
 import { axiosGet } from "./axios.js";
 import { ENV } from "./env.js";
@@ -205,14 +208,13 @@ export function getFfprobeArgs(url: string): string[] {
   return args;
 }
 
-export function getProbeInfo(url: string): ProbeInfo | null {
+export async function getProbeInfo(url: string): Promise<ProbeInfo | null> {
   try {
-    const output = execFileSync("ffprobe", getFfprobeArgs(url), {
+    const { stdout } = await execFileAsync("ffprobe", getFfprobeArgs(url), {
       timeout: 10000,
-      stdio: ["ignore", "pipe", "ignore"],
       shell: false,
-    }).toString();
-    const data: ProbeInfo = JSON.parse(output);
+    });
+    const data: ProbeInfo = JSON.parse(stdout.toString());
     const size = (data.streams[0]?.bit_rate! * data.format.duration) / 8;
     data.format.size = size / (1024 * 1024 * 1024);
     return data;
@@ -238,7 +240,7 @@ export function toResolution(quality: Quality): Resolution {
       return { width: 3840, height: 2160 };
     case "1080pHD":
     case "1080p":
-      return { width: 1980, height: 1080 };
+      return { width: 1920, height: 1080 };
     case "720p":
       return { width: 1280, height: 720 };
     case "480p":

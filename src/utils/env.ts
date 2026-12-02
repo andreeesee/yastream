@@ -107,6 +107,10 @@ const envSchema = z.object({
   KISSKH_USE_FLARESOLVERR: z.coerce.boolean().default(false),
   // Mkvdrama
   MKVDRAMA_URL: z.string().default("https://mkvdrama.net"),
+  // Dramanice
+  DRAMANICE_URL: z.string().default("https://dramanice.cl"),
+  // Per-provider stream timeout
+  PROVIDER_STREAM_TIMEOUT_MS: z.coerce.number().default(12000),
 });
 
 // Validate process.env

@@ -135,7 +135,7 @@ function getClient(): AxiosInstance | null {
         "Content-Type": "application/json",
         Authorization: `${ENV.FLARESOLVERR_AUTH_HEADER}`,
       },
-      timeout: MAX_TIMEOUT,
+      timeout: MAX_TIMEOUT + (WAIT_IN_SECONDS + 15) * 1000,
     });
   }
   return client;

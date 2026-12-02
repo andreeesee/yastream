@@ -10,6 +10,7 @@ import crypto from "crypto";
 import { Prefix, UserConfig } from "../lib/manifest.js";
 import { axiosGet } from "../utils/axios.js";
 import { cache, TTL_MS } from "../utils/cache.js";
+import { ENV } from "../utils/env.js";
 import { formatStreamTitle } from "../utils/format.js";
 import { matchTitle, Search } from "../utils/fuse.js";
 import { getMediaflowproxyM3u8Url } from "../utils/mediaflowproxy.js";
@@ -34,7 +35,7 @@ export class DramaniceScraper extends BaseProvider {
     Prefix.TVDB,
     Prefix.DRAMANICE,
   ];
-  baseUrl = "https://dramanice.cl";
+  baseUrl = ENV.DRAMANICE_URL;
 
   constructor(name: Provider = Provider.DRAMANICE) {
     super(name);
@@ -172,11 +173,11 @@ export class DramaniceScraper extends BaseProvider {
           : `${this.baseUrl}${fallbackHref.startsWith("/") ? "" : "/"}${fallbackHref}`;
       }
 
-      // If only 1 episode exists or it's a movie, return current page
-      return dramaPageUrl;
+      // Only fall back to main page for movies or episode 1; avoid returning wrong episode
+      return targetEpisode <= 1 ? dramaPageUrl : null;
     } catch (err) {
       this.logger.error(`Error resolving episode URL from ${dramaPageUrl}: ${err}`);
-      return dramaPageUrl;
+      return targetEpisode <= 1 ? dramaPageUrl : null;
     }
   }
 

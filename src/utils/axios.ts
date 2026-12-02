@@ -170,6 +170,33 @@ const cacheClients = [
 ];
 
 const logger = new Logger("AXIOS");
+let pendingKisskhCookieRefresh: Promise<{
+  cookies: FlareSolverrCookie[] | null;
+  userAgent: string | null;
+}> | null = null;
+
+async function refreshKisskhCookies(url: string) {
+  if (!pendingKisskhCookieRefresh) {
+    pendingKisskhCookieRefresh = (async () => {
+      const response = await getFlareSolverr(url, "kisskh", 3);
+      if (!response?.solution?.response) {
+        throw new FlareSolverrError("No response from flaresolverr");
+      }
+      const cookies = response.solution.cookies ?? null;
+      const userAgent = response.solution.userAgent ?? null;
+      if (cookies) {
+        cache.set("kisskh:cookies", cookies, TTL_MS.stream);
+      }
+      if (userAgent) {
+        cache.set("kisskh:userAgent", userAgent, TTL_MS.stream);
+      }
+      return { cookies, userAgent };
+    })().finally(() => {
+      pendingKisskhCookieRefresh = null;
+    });
+  }
+  return pendingKisskhCookieRefresh;
+}
 export async function axiosGet<T>(
   url: string,
   config?: AxiosRequestConfig,
@@ -200,26 +227,9 @@ export async function axiosGet<T>(
           ENV.KISSKH_USE_FLARESOLVERR &&
           cookies == null;
         if (useFlaresolverrCookie) {
-          const response = await getFlareSolverr(url, "kisskh", 3);
-          if (!response?.solution?.response) {
-            throw new FlareSolverrError("No response from flaresolverr");
-          }
-          if (response?.solution?.cookies) {
-            cache.set(
-              "kisskh:cookies",
-              response?.solution?.cookies,
-              TTL_MS.stream,
-            );
-            cookies = response?.solution?.cookies;
-          }
-          if (response?.solution?.userAgent) {
-            cache.set(
-              "kisskh:userAgent",
-              response?.solution?.userAgent,
-              TTL_MS.stream,
-            );
-            userAgent = response?.solution?.userAgent;
-          }
+          const refreshed = await refreshKisskhCookies(url);
+          if (refreshed.cookies) cookies = refreshed.cookies;
+          if (refreshed.userAgent) userAgent = refreshed.userAgent;
         }
         const headers: RawAxiosRequestHeaders = { ...config?.headers };
         if (cookies)
@@ -245,6 +255,14 @@ export async function axiosGet<T>(
         lastError = error;
         const errorStatus =
           error instanceof AxiosError && error.response?.status;
+        if (
+          http === kisskhClient &&
+          ENV.KISSKH_USE_FLARESOLVERR &&
+          errorStatus === HttpStatusCode.Forbidden
+        ) {
+          cache.delete("kisskh:cookies");
+          cache.delete("kisskh:userAgent");
+        }
         isRateLimit =
           errorStatus === HttpStatusCode.TooManyRequests ||
           errorStatus === HttpStatusCode.UnavailableForLegalReasons ||

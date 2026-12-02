@@ -30,6 +30,7 @@ import { BaseProvider, Provider } from "../source/provider.js";
 import { tmdb } from "../source/tmdb.js";
 import { tvdb } from "../source/tvdb.js";
 import { cache, TTL_MS, TTL_SECS } from "../utils/cache.js";
+import { ENV } from "../utils/env.js";
 import { extractTitle } from "../utils/format.js";
 import { Logger } from "../utils/logger.js";
 import { defaultConfig, Prefix, UserConfig } from "./manifest.js";
@@ -529,13 +530,38 @@ export async function buildStreamHandler(
       config,
       "stream",
     );
-    const streams = (
-      await Promise.all(
-        filteredProviders.map(async (provider) => {
-          return await provider.getStreams(content, config);
-        }),
-      )
-    ).flat();
+    const providerTimeoutMs = ENV.PROVIDER_STREAM_TIMEOUT_MS;
+    const settled = await Promise.allSettled(
+      filteredProviders.map(async (provider) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            provider.getStreams(content, config),
+            new Promise<Stream[]>((_, reject) => {
+              timer = setTimeout(
+                () =>
+                  reject(
+                    new Error(
+                      `Provider ${provider.name} timed out after ${providerTimeoutMs}ms`,
+                    ),
+                  ),
+                providerTimeoutMs,
+              );
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }),
+    );
+    const streams = settled.flatMap((result, idx) => {
+      if (result.status === "fulfilled") {
+        return result.value;
+      }
+      const provName = filteredProviders[idx]?.name ?? "unknown";
+      logger.warn(`Stream provider ${provName} failed: ${result.reason}`);
+      return [];
+    });
     const notDone = streams.some((stream) => stream.url == undefined);
     const streamResults: { streams: Stream[] } & Cache = {
       streams: streams,

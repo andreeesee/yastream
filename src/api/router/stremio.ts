@@ -220,8 +220,13 @@ stremioRouteConfigs.forEach((config) => {
 export const decodeConfig = (configBase64: string): UserConfig => {
   try {
     const decoded = Buffer.from(configBase64, "base64").toString("utf-8");
-    logger.debug(`Config | ${decoded}`);
     const config: UserConfig = JSON.parse(decoded);
+    const redacted = {
+      ...config,
+      ...(config.tbKey ? { tbKey: "***" } : {}),
+      ...(config.mfpPass ? { mfpPass: "***" } : {}),
+    };
+    logger.debug(`Config | ${JSON.stringify(redacted)}`);
     // TODO clean up when migrate all user
     config.catalog = config.catalog.map((id) => id.toLowerCase() as Provider);
     config.stream = config.stream.map((id) => id.toLowerCase() as Provider);
