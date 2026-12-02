@@ -186,13 +186,16 @@ export async function getCountProviderContent() {
 
 // STREAMS
 export async function upsertStream(rows: StreamInsert[]) {
-  if (!db) return;
+  if (!db || rows.length === 0) return;
+  const dedupedRows = Array.from(
+    new Map(rows.map((r) => [r.url, r])).values(),
+  );
   try {
     await db
       .insert(stream)
-      .values(rows)
+      .values(dedupedRows)
       .onConflictDoUpdate({
-        target: stream.id,
+        target: stream.url,
         set: {
           providerContentId: sql.raw(
             `excluded.${stream.providerContentId.name}`,
@@ -201,15 +204,15 @@ export async function upsertStream(rows: StreamInsert[]) {
           externalId: sql.raw(`excluded.${stream.externalId.name}`),
           season: sql.raw(`excluded.${stream.season.name}`),
           episode: sql.raw(`excluded.${stream.episode.name}`),
-          url: sql.raw(`excluded.${stream.url.name}`),
           hash: sql.raw(`excluded.${stream.hash.name}`),
           resolution: sql.raw(`excluded.${stream.resolution.name}`),
           size: sql.raw(`excluded.${stream.size.name}`),
           duration: sql.raw(`excluded.${stream.duration.name}`),
+          updatedAt: new Date(),
           ttl: sql.raw(`excluded.${stream.ttl.name}`),
         },
       });
-    const row = rows[0];
+    const row = dedupedRows[0];
     logger.debug(
       `Upserted streams ${row?.providerContentId}:${row?.season}:${row?.episode}`,
     );

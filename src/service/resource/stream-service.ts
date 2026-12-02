@@ -13,6 +13,7 @@ import {
   getHosterFromUrl,
   isHosterUrl,
 } from "../../source/hoster/hoster.js";
+import { axiosHead } from "../../utils/axios.js";
 import { API, STREAMS, TICKCOUNTER_HOST } from "../../utils/constant.js";
 import { getOrigin } from "../../utils/domain.js";
 import { extractSeason, formatStreamTitle } from "../../utils/format.js";
@@ -59,23 +60,31 @@ class StreamService {
           const provider = stream.provider_content.provider;
           let info = parseInfo(stream.stream);
           if (isExpired && !isHosterUrl(url)) {
-            const probeInfo = await probeStreamInfo(url);
-            info = probeInfo || info;
-            const workingStream = checkWorkingStream(probeInfo);
-            if (!workingStream) {
-              deleteStream(stream.stream.id);
-              return;
-            }
-            if (info?.resolution) {
-              stream.stream.resolution = `${info.resolution.width}x${info.resolution.height}`;
-            }
-            if (info?.size)
-              stream.stream.size = info.size.toFixed(2).toString();
-            if (info?.hours && info?.minutes) {
-              stream.stream.duration = (
-                info.hours * 60 +
-                info.minutes
-              ).toString();
+            if (config.info) {
+              const probeInfo = await probeStreamInfo(url);
+              info = probeInfo || info;
+              const workingStream = checkWorkingStream(probeInfo);
+              if (!workingStream) {
+                deleteStream(stream.stream.id);
+                return;
+              }
+              if (info?.resolution) {
+                stream.stream.resolution = `${info.resolution.width}x${info.resolution.height}`;
+              }
+              if (info?.size)
+                stream.stream.size = info.size.toFixed(2).toString();
+              if (info?.hours && info?.minutes) {
+                stream.stream.duration = (
+                  info.hours * 60 +
+                  info.minutes
+                ).toString();
+              }
+            } else {
+              const workingStream = await axiosHead(url);
+              if (!workingStream) {
+                deleteStream(stream.stream.id);
+                return;
+              }
             }
             // Extend ttl by double if link still working
             stream.stream.ttl = ttl
