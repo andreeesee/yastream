@@ -10,6 +10,7 @@ import {
 import pkg from "../../package.json" with { type: "json" };
 import { Provider } from "../source/provider.js";
 import { getOrigin } from "../utils/domain.js";
+import { ENV } from "../utils/env.js";
 
 export interface UserConfig {
   catalogs: string[];
@@ -77,7 +78,16 @@ export const defaultConfig: UserConfig = {
   ip: "",
 };
 
+const providerShortName: Record<string, string> = {
+  [Prefix.KISSKH]: "KKH",
+  [Prefix.ONETOUCHTV]: "OTTV",
+  [Prefix.IDRAMA]: "iDrama",
+  [Prefix.MKVDRAMA]: "MKV",
+  [Prefix.DRAMANICE]: "DN",
+};
+
 function buildCatalogMap(catalogs: string[] = defaultCatalogs) {
+  const displayName = ENV.DISPLAY_NAME === "yastream" ? "YS" : ENV.DISPLAY_NAME;
   const manifestCatalogs = catalogs.map((catalogId) => {
     const [prefix, type, name] = catalogId.split(".");
     const extra: ManifestExtra[] =
@@ -87,10 +97,19 @@ function buildCatalogMap(catalogs: string[] = defaultCatalogs) {
             { name: "search", isRequired: true },
           ]
         : [{ name: "skip", isRequired: false }];
+    const providerLabel = (prefix && providerShortName[prefix]) || prefix || "";
+    const typeLabel = type ? type.charAt(0).toUpperCase() + type.slice(1) : "";
+    const labelPart =
+      name && providerLabel.toLowerCase() !== name.toLowerCase()
+        ? `${providerLabel} ${name}`
+        : providerLabel || name || "";
+    const catalogName = typeLabel
+      ? `[${displayName}] ${labelPart} - ${typeLabel}`
+      : `[${displayName}] ${labelPart}`;
     const manifestCatalog: ManifestCatalog = {
       id: catalogId,
       type: type as ContentType,
-      name: `[${pkg.name}] ${prefix} ${name}`,
+      name: catalogName,
       extra: extra,
     };
     return manifestCatalog;
