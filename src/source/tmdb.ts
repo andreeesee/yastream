@@ -117,7 +117,7 @@ class TMDBService extends BaseMeta {
     try {
       const response = await this.getSearchSeries(title, year);
       const titles = response.results.map((result) => {
-        const year = new Date(result.first_air_date).getFullYear();
+        const year = this.parseYear(result.first_air_date, result.name);
         const thumbnail = result.poster_path
           ? `${this.imageUrl}/t/p/w500${result.poster_path}`
           : "";
@@ -207,7 +207,7 @@ class TMDBService extends BaseMeta {
       this.logger.debug(JSON.stringify(seriesResponse));
       const series = seriesResponse.tv_results[0];
       if (series) {
-        const year = new Date(series.first_air_date).getFullYear();
+        const year = this.parseYear(series.first_air_date, series.name);
         return {
           id: imdbId,
           title: series.name,
@@ -265,9 +265,27 @@ class TMDBService extends BaseMeta {
     });
   }
 
+  private parseYear(dateStr?: string, title?: string): number {
+    if (dateStr) {
+      const parsed = new Date(dateStr).getFullYear();
+      if (Number.isFinite(parsed) && parsed > 1800) {
+        return parsed;
+      }
+    }
+    if (title) {
+      const match = title.match(/(?:^|[\s(\[])((?:19|20)\d{2})(?:[\s)\]]|$)/);
+      if (match?.[1]) {
+        return parseInt(match[1], 10);
+      }
+    }
+    return 0;
+  }
+
   toDetail(movie: TmdbMovieResult): ContentDetail {
-    const year = new Date(movie.release_date).getFullYear();
-    const thumbnail = `${this.imageUrl}/t/p/w500${movie.poster_path}`;
+    const year = this.parseYear(movie.release_date, movie.title);
+    const thumbnail = movie.poster_path
+      ? `${this.imageUrl}/t/p/w500${movie.poster_path}`
+      : "";
     const background = movie.backdrop_path
       ? `${this.imageUrl}/t/p/w500${movie.backdrop_path}`
       : undefined;
@@ -292,8 +310,10 @@ class TMDBService extends BaseMeta {
       if (!movie) return null;
       const images = movie.images;
       const externalId = movie.external_ids;
-      const year = new Date(movie.release_date).getFullYear();
-      const thumbnail = `${this.imageUrl}/t/p/w500${movie.poster_path}`;
+      const year = this.parseYear(movie.release_date, movie.title);
+      const thumbnail = movie.poster_path
+        ? `${this.imageUrl}/t/p/w500${movie.poster_path}`
+        : "";
       const content: ContentDetail = {
         id: movie.id.toString(),
         title: movie.title,
@@ -323,8 +343,10 @@ class TMDBService extends BaseMeta {
       if (!series) return null;
       const images = series.images;
       const externalId = series.external_ids;
-      const year = new Date(series.first_air_date).getFullYear();
-      const thumbnail = `${this.imageUrl}/t/p/w500${series.poster_path}`;
+      const year = this.parseYear(series.first_air_date, series.name);
+      const thumbnail = series.poster_path
+        ? `${this.imageUrl}/t/p/w500${series.poster_path}`
+        : "";
       const content: ContentDetail = {
         id: series.id.toString(),
         title: series.name,

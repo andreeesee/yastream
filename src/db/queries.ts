@@ -17,6 +17,12 @@ import { ESubtitleInsert, subtitle } from "./schema/subtitle.js";
 const logger = new Logger("DB");
 
 // CONTENT
+function sanitizeYear(year: unknown): number | null {
+  return typeof year === "number" && Number.isFinite(year) && year > 0
+    ? Math.trunc(year)
+    : null;
+}
+
 export async function upsertContent(
   id: string,
   contentData: ContentDetail,
@@ -29,7 +35,7 @@ export async function upsertContent(
     title: contentData.title,
     altTitle: contentData.altTitle ?? null,
     overview: contentData.overview,
-    year: contentData.year,
+    year: sanitizeYear(contentData.year),
     type: contentData.type,
     imdbId: contentData.imdbId?.toString() ?? null,
     tmdbId: contentData.tmdbId?.toString() ?? null,
@@ -130,7 +136,10 @@ export async function upsertProviderContent(
   providerContentData: Omit<EProviderContentInsert, "createdAt" | "updatedAt">,
 ) {
   if (!db) return;
-  const row = { ...providerContentData };
+  const row = {
+    ...providerContentData,
+    year: sanitizeYear(providerContentData.year),
+  };
 
   try {
     await db
