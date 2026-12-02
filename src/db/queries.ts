@@ -17,10 +17,10 @@ import { ESubtitleInsert, subtitle } from "./schema/subtitle.js";
 const logger = new Logger("DB");
 
 // CONTENT
-function sanitizeYear(year: unknown): number | null {
+function sanitizeYear(year: unknown): number {
   return typeof year === "number" && Number.isFinite(year) && year > 0
     ? Math.trunc(year)
-    : null;
+    : 0;
 }
 
 export async function upsertContent(
