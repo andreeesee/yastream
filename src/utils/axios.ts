@@ -256,7 +256,9 @@ export async function axiosGet<T>(
             errorStatus === HttpStatusCode.NotFound ||
             errorStatus === HttpStatusCode.Forbidden;
         }
-        if (!isRateLimit) break;
+        const isRetryable =
+          isRateLimit || errorStatus === HttpStatusCode.ServiceUnavailable;
+        if (!isRetryable) break;
         const delay = ENV.RETRY_DELAY_MS * attempt;
         logger.log(`Retry ${attempt} | ${url}`);
         const retryAfter = delay + Math.random() * ENV.RETRY_JITTER_MS;
