@@ -8,7 +8,11 @@ import axios, {
 import EventEmitter from "events";
 import https from "https";
 import { decryptString } from "../source/onetouchtv-crypto.js";
-import { FlareSolverrCookie, getFlareSolverr } from "./browser/flaresolverr.js";
+import {
+  FlareSolverrCookie,
+  getFlareSolverr,
+  parseDataFromFlaresolverr,
+} from "./browser/flaresolverr.js";
 import { cache, TTL_MS } from "./cache.js";
 import {
   DECRYPTIT_HOST,
@@ -171,6 +175,8 @@ const cacheClients = [
 
 const logger = new Logger("AXIOS");
 let pendingKisskhCookieRefresh: Promise<{
+  url: string;
+  response: string;
   cookies: FlareSolverrCookie[] | null;
   userAgent: string | null;
 }> | null = null;
@@ -182,7 +188,10 @@ async function refreshKisskhCookies(url: string) {
       if (!response?.solution?.response) {
         throw new FlareSolverrError("No response from flaresolverr");
       }
-      const cookies = response.solution.cookies ?? null;
+      const cookies =
+        response.solution.cookies && response.solution.cookies.length > 0
+          ? response.solution.cookies
+          : null;
       const userAgent = response.solution.userAgent ?? null;
       if (cookies) {
         cache.set("kisskh:cookies", cookies, TTL_MS.stream);
@@ -190,7 +199,12 @@ async function refreshKisskhCookies(url: string) {
       if (userAgent) {
         cache.set("kisskh:userAgent", userAgent, TTL_MS.stream);
       }
-      return { cookies, userAgent };
+      return {
+        url,
+        response: response.solution.response,
+        cookies,
+        userAgent,
+      };
     })().finally(() => {
       pendingKisskhCookieRefresh = null;
     });
@@ -228,7 +242,29 @@ export async function axiosGet<T>(
           cookies == null;
         if (useFlaresolverrCookie) {
           const refreshed = await refreshKisskhCookies(url);
-          if (refreshed.cookies) cookies = refreshed.cookies;
+          if (refreshed.url === url && refreshed.response) {
+            clearTimeout(timeoutId);
+            const data = parseDataFromFlaresolverr(refreshed.response);
+            if (cacheClients.includes(http)) {
+              cache.set(urlKey, data, cacheMs);
+            }
+            return data as T;
+          }
+          if (refreshed.cookies) {
+            cookies = refreshed.cookies;
+          } else {
+            // Solver bypassed challenge without issuing cf_clearance (e.g. TRAWL/Camoufox)
+            const directSol = await getFlareSolverr(url, "kisskh", 3);
+            if (!directSol?.solution?.response) {
+              throw new FlareSolverrError("No response from flaresolverr");
+            }
+            clearTimeout(timeoutId);
+            const data = parseDataFromFlaresolverr(directSol.solution.response);
+            if (cacheClients.includes(http)) {
+              cache.set(urlKey, data, cacheMs);
+            }
+            return data as T;
+          }
           if (refreshed.userAgent) userAgent = refreshed.userAgent;
         }
         const headers: RawAxiosRequestHeaders = { ...config?.headers };
