@@ -96,3 +96,143 @@ export function parseOrigin(url: string) {
   const hostname = new URL(url).origin;
   return hostname;
 }
+
+const PROVIDER_LABELS: Record<string, string> = {
+  kisskh: "KissKH",
+  onetouchtv: "OneTouchTV",
+  dramanice: "DramaNice",
+  mkvdrama: "MKVDrama",
+  idrama: "iDrama",
+  kkphim: "KKPhim",
+  ophim: "OPhim",
+};
+
+const PROVIDER_PRIORITY: Record<string, number> = {
+  onetouchtv: 2,
+  dramanice: 3,
+  kisskh: 4,
+  idrama: 5,
+  mkvdrama: 6,
+  kkphim: 7,
+  ophim: 8,
+};
+
+export interface StreamFormatContext {
+  title?: string;
+  year?: number;
+  season?: number;
+  episode?: number;
+  type?: string;
+}
+
+export function getStreamSortPriority(
+  stream: { name?: string },
+  providerName: string,
+): number {
+  const rawName = stream.name ?? "";
+  if (rawName.includes("[TB+]") || rawName.includes("TB+")) return 1;
+  if (rawName.includes("[TB]") || rawName.includes("⏳")) return 9;
+  return PROVIDER_PRIORITY[providerName] ?? 10;
+}
+
+export function formatYaStream<
+  T extends {
+    name?: string;
+    description?: string;
+    url?: string;
+    externalUrl?: string;
+  },
+>(stream: T, providerName: string, content: StreamFormatContext): T {
+  // Leave rate-limit / external notice items untouched
+  if (stream.externalUrl || !stream.url) return stream;
+
+  const rawName = stream.name ?? "";
+  const rawDesc = stream.description ?? "";
+  const label = PROVIDER_LABELS[providerName] ?? providerName;
+  const isProxied = stream.url.includes("/proxy/");
+  const isTbCached = rawName.includes("[TB+]");
+  const isTbUncached = !isTbCached && rawName.includes("[TB]");
+
+  // Extract optional hoster/quality from existing name lines (e.g. "YS\ndramanice\n720p HD" or "[TB+] YS\nmkvdrama\ngofile")
+  const nameLines = rawName
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const extraTag =
+    nameLines.length >= 3
+      ? nameLines[nameLines.length - 1]
+      : nameLines.find((l) => /\b(2160p|1440p|1080p|720p|480p|4K|HD|SD)\b/i.test(l));
+
+  // Extract optional resolution / size / duration from existing description
+  const resMatch =
+    (extraTag && extraTag.match(/\b(2160p|1440p|1080p|720p|480p|4K)\b/i)?.[1]) ||
+    rawDesc.match(/\b(2160p|1440p|1080p|720p|480p|4K)\b/i)?.[1];
+  const sizeMatch = rawDesc.match(/\b(\d+(?:\.\d+)?\s*(?:GB|MB))\b/i)?.[1];
+  const durMatch = rawDesc.match(/\b(\d+\s*hours?(?:\s*\d+\s*minutes?)?|\d+\s*minutes?)\b/i)?.[1];
+  const hosterTag =
+    extraTag && !/\b(2160p|1440p|1080p|720p|480p|4K|HD|SD)\b/i.test(extraTag)
+      ? extraTag
+      : undefined;
+
+  // Build crisp left-column name (Nuvio / Stremio style)
+  let icon = "⚡";
+  if (isTbUncached) icon = "⏳";
+  else if (isProxied) icon = "🌐";
+
+  const qualityBadge = resMatch
+    ? resMatch.toUpperCase()
+    : providerName === "kisskh"
+      ? "HLS (MPV)"
+      : isProxied
+        ? "HLS Proxied"
+        : "HLS Direct";
+
+  const topLine = isTbCached
+    ? `⚡ ${ENV.DISPLAY_NAME} • TB+`
+    : isTbUncached
+      ? `⏳ ${ENV.DISPLAY_NAME} • TB`
+      : `${icon} ${ENV.DISPLAY_NAME} • ${label}`;
+
+  const subParts = [qualityBadge];
+  if (sizeMatch) subParts.push(sizeMatch);
+  else if (hosterTag) subParts.push(hosterTag);
+
+  const formattedName = `${topLine}\n${subParts.join(" • ")}`;
+
+  // Build right-column description matching AIOStreams aesthetic
+  const cleanTitle = (content.title || rawDesc.split("\n")[0] || "Stream").trim();
+  const shortTitle =
+    cleanTitle.length > 34 ? `${cleanTitle.slice(0, 33)}…` : cleanTitle;
+
+  const epTag =
+    content.type === "series" || content.season || content.episode
+      ? `(S${String(content.season ?? 1).padStart(2, "0")} • E${String(content.episode ?? 1).padStart(2, "0")})`
+      : content.year
+        ? `(${content.year})`
+        : "";
+
+  const sourceLine = hosterTag ? `🚀 ➲  ${label} • ${hosterTag}` : `🚀 ➲  ${label}`;
+  const titleLine = epTag ? `🎬 ➲  ${shortTitle} ${epTag}` : `🎬 ➲  ${shortTitle}`;
+
+  const metaBits: string[] = [];
+  if (resMatch) metaBits.push(resMatch.toUpperCase());
+  else if (extraTag && !hosterTag) metaBits.push(extraTag);
+  else metaBits.push("HLS");
+
+  if (isTbCached) metaBits.push("Cached (TorBox)");
+  else if (isTbUncached) metaBits.push("Uncached (TorBox)");
+  else if (isProxied) metaBits.push("Proxied");
+  else if (providerName === "kisskh") metaBits.push("MPV Player");
+  else metaBits.push("Direct");
+
+  if (sizeMatch) metaBits.push(sizeMatch);
+  if (durMatch) metaBits.push(durMatch);
+
+  const metaLine = `📺 ➲  ${metaBits.join(" • ")}`;
+
+  return {
+    ...stream,
+    name: formattedName,
+    description: `${sourceLine}\n${titleLine}\n${metaLine}`,
+  };
+}

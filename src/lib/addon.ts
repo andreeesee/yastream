@@ -31,7 +31,11 @@ import { tmdb } from "../source/tmdb.js";
 import { tvdb } from "../source/tvdb.js";
 import { cache, TTL_MS, TTL_SECS } from "../utils/cache.js";
 import { ENV } from "../utils/env.js";
-import { extractTitle } from "../utils/format.js";
+import {
+  extractTitle,
+  formatYaStream,
+  getStreamSortPriority,
+} from "../utils/format.js";
 import { Logger } from "../utils/logger.js";
 import { defaultConfig, Prefix, UserConfig } from "./manifest.js";
 
@@ -554,14 +558,19 @@ export async function buildStreamHandler(
         }
       }),
     );
-    const streams = settled.flatMap((result, idx) => {
-      if (result.status === "fulfilled") {
-        return result.value;
-      }
+    const taggedStreams = settled.flatMap((result, idx) => {
       const provName = filteredProviders[idx]?.name ?? "unknown";
+      if (result.status === "fulfilled") {
+        return result.value.map((stream) => ({
+          priority: getStreamSortPriority(stream, provName),
+          stream: formatYaStream(stream, provName, content),
+        }));
+      }
       logger.warn(`Stream provider ${provName} failed: ${result.reason}`);
       return [];
     });
+    taggedStreams.sort((a, b) => a.priority - b.priority);
+    const streams = taggedStreams.map((entry) => entry.stream);
     const notDone = streams.some((stream) => stream.url == undefined);
     const streamResults: { streams: Stream[] } & Cache = {
       streams: streams,
