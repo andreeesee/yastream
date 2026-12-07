@@ -470,9 +470,13 @@ export class OnetouchtvScrapper extends BaseProvider {
       const episodeParam = episodeData?.playId || episode?.toString() || "1";
       const episodeDetail = await this.getEpisode(episodeId, episodeParam);
       const streamRows: StreamInsert[] = [];
-      const streams = await Promise.all(
+      const rawStreams = await Promise.all(
         episodeDetail.result.sources.map(async (source, index) => {
           const { playlist, url } = await this.getFinalPlaylist(source.url);
+          if (url.includes("m3u8") && !playlist) {
+            this.logger.warn(`Skipping unplayable m3u8 stream: ${url}`);
+            return null;
+          }
           const info = config.info ? await probeStreamInfo(url) : undefined;
           const formatTitle = formatStreamTitle(
             detail.result.title,
@@ -491,7 +495,7 @@ export class OnetouchtvScrapper extends BaseProvider {
               filename: `${formatTitle}-${this.name}`,
             },
           };
-          // Save stream to db
+          // Save stream to db (preserve signed query params on Akamai/hitv URLs)
           const streamRow: StreamInsert = {
             id: uuidv7(),
             providerContentId: `${this.name}:${detail.result.id}`,
@@ -500,7 +504,7 @@ export class OnetouchtvScrapper extends BaseProvider {
             // season: season?.toString() ?? "1",
             season: "1",
             episode: episode?.toString() ?? "1",
-            url: cleanUrl(source.url),
+            url: cleanUrl(url),
             ttl: TTL_MS.stream,
           };
           if (info?.resolution) {
@@ -510,14 +514,11 @@ export class OnetouchtvScrapper extends BaseProvider {
           if (info?.hours && info?.minutes) {
             streamRow.duration = (info.hours * 60 + info.minutes).toString();
           }
-          // if (playlist) {
-          //   // streamRow.playlist = playlist;
-          //   streamRow.hash = hashSHA256(playlist);
-          // }
           streamRows.push(streamRow);
           return stream;
         }),
       );
+      const streams = rawStreams.filter((s): s is Stream => s !== null);
       if (streams.length > 0) {
         cache.set(streamKey, streams, TTL_MS.stream);
         upsertStream(streamRows);

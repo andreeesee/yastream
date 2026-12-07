@@ -52,11 +52,23 @@ class StreamService {
         streamsAndProvider.map(async (stream, index) => {
           let url = stream.stream.url;
           if (matchesHost(url, TICKCOUNTER_HOST)) {
+            deleteStream(stream.stream.id);
+            return;
+          }
+          // Purge previously saved Akamai/hitv URLs whose signed ?hdnts= token was stripped
+          if (url.includes("hitv.ltd") && !url.includes("hdnts=")) {
+            deleteStream(stream.stream.id);
             return;
           }
           const ttl = stream.stream.ttl ?? 0;
           const updatedAt = stream.stream.updatedAt;
-          const isExpired = updatedAt.getTime() + ttl < Date.now();
+          // Treat Akamai hdnts= URLs as expired if exp= timestamp passed
+          let tokenExpired = false;
+          const expMatch = url.match(/hdnts=[^&]*exp=(\d+)/);
+          if (expMatch?.[1] && Number(expMatch[1]) * 1000 < Date.now() + 60_000) {
+            tokenExpired = true;
+          }
+          const isExpired = tokenExpired || updatedAt.getTime() + ttl < Date.now();
           const provider = stream.provider_content.provider;
           let info = parseInfo(stream.stream);
           if (isExpired && !isHosterUrl(url)) {

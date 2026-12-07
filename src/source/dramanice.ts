@@ -376,6 +376,7 @@ export class DramaniceScraper extends BaseProvider {
         const quality = src.label || "720p HD";
         const proxyUrl = getMediaflowproxyM3u8Url(src.file, config, {
           Referer: "https://player.dramavideo.se/",
+          Origin: "https://player.dramavideo.se",
           "User-Agent": this.headers["User-Agent"] || "Mozilla/5.0",
         });
 

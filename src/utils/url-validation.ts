@@ -14,7 +14,9 @@ export function matchesHost(url: string, host: string): boolean {
     } else {
       host = host.replace(/\.[^.]+$/, "");
     }
-    return hostname.toLowerCase() === host.toLowerCase();
+    const hn = hostname.toLowerCase();
+    const h = host.toLowerCase();
+    return hn === h || hn.endsWith(`.${h}`);
   } catch {
     return false;
   }
@@ -32,11 +34,11 @@ export function matchesAnyHost(url: string, hosts: string[]): boolean {
       const parsed = new URL(url);
       hostname = parsed.hostname;
     }
-    return hosts.some(
-      (h) =>
-        hostname.toLowerCase() ===
-        (isUrl ? h.toLowerCase() : h.replace(/\.[^.]+$/, "").toLowerCase()),
-    );
+    const hn = hostname.toLowerCase();
+    return hosts.some((h) => {
+      const target = (isUrl ? h : h.replace(/\.[^.]+$/, "")).toLowerCase();
+      return hn === target || hn.endsWith(`.${target}`);
+    });
   } catch {
     return false;
   }

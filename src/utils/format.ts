@@ -32,6 +32,7 @@ export function formatStreamTitle(
 
 const YEAR_SYNTAX_REGEX = /\s*\((\d{4})\)\s*/g;
 export function extractTitle(rawTitle: string) {
+  if (!rawTitle) return { title: "", year: undefined, season: undefined };
   let year: number | undefined;
   const cleanTitle = rawTitle
     .replace(YEAR_SYNTAX_REGEX, (match, yearGroup) => {
@@ -45,6 +46,7 @@ export function extractTitle(rawTitle: string) {
 
 export function extractSeason(rawTitle: string) {
   // title: Heart Signal Season 5
+  if (!rawTitle) return { title: "", season: undefined };
   let season: number | undefined;
   const cleanTitle = rawTitle
     .replace(/Season\s+(\d+)/, (match, seasonGroup) => {
@@ -68,13 +70,24 @@ export function normalize(str: string) {
     .trim();
 }
 
-const REQUIRED_QUERY_URLS = ["mixdrop", "dramacool", "dood", "masuketin"];
+const REQUIRED_QUERY_URLS = [
+  "mixdrop",
+  "dramacool",
+  "dood",
+  "masuketin",
+  "hitv.ltd",
+  "hdnts=",
+  "token=",
+  "expires=",
+  "signature=",
+];
 export function cleanUrl(url: string) {
-  // remove query string
+  if (!url) return "";
+  url = url.replace(/[\x00-\x1F\x7F]/g, "").trim();
+  // preserve query string for hosts/tokens that require signed query params
   if (REQUIRED_QUERY_URLS.some((queryUrl) => url.includes(queryUrl))) {
     return url;
   }
-  url = url.replace(/[\x00-\x1F\x7F]/g, "").trim();
   url = url.replace(/\?.*$/, "");
   return url;
 }
