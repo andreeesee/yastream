@@ -26,6 +26,7 @@ import SubtitleService from "../service/resource/subtitle-service.js";
 import { axiosGet } from "../utils/axios.js";
 import { cache, TTL_MS } from "../utils/cache.js";
 import { RATE_LIMIT_DESCRIPTION, TICKCOUNTER_HOST } from "../utils/constant.js";
+import { isoFromYear, safeIsoDate, safeYear } from "../utils/date.js";
 import { getOrigin } from "../utils/domain.js";
 import { ENV } from "../utils/env.js";
 import {
@@ -363,17 +364,17 @@ export class KissKHScraperr extends BaseProvider {
     type: ContentType,
   ): Promise<MetaDetail | null> {
     const detail = await this.getDetail(content.id);
-    let year = new Date(detail.releaseDate).getFullYear();
-    let date = new Date(detail.releaseDate).toISOString();
+    let year = safeYear(detail.releaseDate);
+    let date = safeIsoDate(detail.releaseDate);
     const tmdbDetail = await tmdb.searchDetail(detail.title, type);
     const background = tmdbDetail?.background || detail.thumbnail;
     let oldContent: EContent | undefined = undefined;
     if (tmdbDetail) {
       detail.description = tmdbDetail.overview || detail.description;
-      year = tmdbDetail.year;
-      const tmdbDate = new Date();
-      tmdbDate.setFullYear(tmdbDetail.year);
-      date = tmdbDate.toISOString();
+      if (tmdbDetail.year) {
+        year = tmdbDetail.year;
+        date = isoFromYear(tmdbDetail.year, new Date(date));
+      }
       oldContent = await getContentByTmdb(tmdbDetail.id, type);
       if (oldContent) {
         upsertContent(oldContent.id, tmdbDetail, TTL_MS.content);

@@ -12,6 +12,7 @@ import { Prefix, UserConfig } from "../lib/manifest.js";
 import { axiosGet } from "../utils/axios.js";
 import { cache } from "../utils/cache.js";
 import { IDRAMA_ORIGIN } from "../utils/constant.js";
+import { safeIsoDate } from "../utils/date.js";
 import { ENV } from "../utils/env.js";
 import { formatStreamTitle } from "../utils/format.js";
 import { probeStreamInfo } from "../utils/info.js";
@@ -212,7 +213,7 @@ export class IDramaScraper extends BaseProvider {
           id: `idrama:${postId}:${season}:${index + 1}`,
           title: `${title}`,
           overview: title,
-          released: new Date(this._extractReleasedDate(url)).toISOString(),
+          released: safeIsoDate(this._extractReleasedDate(url)),
           episode: index + 1,
           season: season,
           thumbnail: thumbnail,

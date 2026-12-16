@@ -30,6 +30,7 @@ import { BaseProvider, Provider } from "../source/provider.js";
 import { tmdb } from "../source/tmdb.js";
 import { tvdb } from "../source/tvdb.js";
 import { cache, TTL_MS, TTL_SECS } from "../utils/cache.js";
+import { safeYear } from "../utils/date.js";
 import { ENV } from "../utils/env.js";
 import {
   extractTitle,
@@ -236,7 +237,7 @@ async function getContent(
             await kisskh.getDetail(kisskhId);
           const extracted = extractTitle(title);
           const pureTitle = extracted.title;
-          const year = extracted.year || new Date(releaseDate).getFullYear();
+          const year = extracted.year || safeYear(releaseDate);
           content = {
             id: kisskhId,
             kisskhId: kisskhId,
@@ -375,9 +376,7 @@ async function getContent(
           if (!detail) return null;
           const { name, released, poster } = detail.detail;
           const title = name;
-          const year = released
-            ? new Date(released).getFullYear().toString()
-            : new Date().getFullYear().toString();
+          const year = safeYear(released).toString();
           const extracted = extractTitle(title);
           const pureTitle = extracted.title;
           const yearFormat = extracted.year || parseInt(year);

@@ -44,6 +44,7 @@ import {
   VIEWCRATE_HOST,
   VIEWCRATE_ORIGIN,
 } from "../utils/constant.js";
+import { safeIsoDate } from "../utils/date.js";
 import { getOrigin } from "../utils/domain.js";
 import { handleError, MkvdramaError, OuoError } from "../utils/error.js";
 import { extractTitle } from "../utils/format.js";
@@ -357,7 +358,7 @@ export class MkvdramaScraper extends BaseProvider implements MkvdramaJobRunner {
         description: description,
         poster: thumbnail,
         background: thumbnail,
-        released: new Date(time).toISOString(),
+        released: safeIsoDate(time),
       };
       const qualityBlocks = $("div.soraddlx").toArray();
       const ouoRedirectLinks: { link: string; quality: string }[] = [];
@@ -408,7 +409,7 @@ export class MkvdramaScraper extends BaseProvider implements MkvdramaJobRunner {
           episode: ep,
           season: season,
           overview: `${highQualities} Download`,
-          released: new Date(time).toISOString(),
+          released: safeIsoDate(time),
         };
         episodes.push(episode);
       }

@@ -25,6 +25,7 @@ import StreamService from "../service/resource/stream-service.js";
 import SubtitleService from "../service/resource/subtitle-service.js";
 import { axiosGet } from "../utils/axios.js";
 import { cache, TTL_MS } from "../utils/cache.js";
+import { safeIsoDate, safeYear } from "../utils/date.js";
 import {
   handleError,
   MatchingError,
@@ -343,14 +344,13 @@ export class OnetouchtvScrapper extends BaseProvider {
       const { id, season, episode } = content;
       const detail = (await this.getDetail(id)).result;
       if (!detail) return null;
-      const releaseDate =
-        new Date(detail.year).toISOString() || new Date().toISOString();
-      let year = new Date(releaseDate).getFullYear();
+      const releaseDate = safeIsoDate(detail.year);
+      let year = safeYear(detail.year);
       const tmdbDetail = await tmdb.searchDetail(detail.title, type);
       let oldContent: EContent | undefined = undefined;
       if (tmdbDetail) {
         detail.description = tmdbDetail.overview || detail.description;
-        year = tmdbDetail.year;
+        year = tmdbDetail.year || year;
         oldContent = await getContentByTmdb(tmdbDetail.id, type);
         if (oldContent) {
           upsertContent(oldContent.id, tmdbDetail, TTL_MS.content);
