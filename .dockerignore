@@ -15,9 +15,14 @@ coverage/
 .gitignore
 .gitattributes
 
-# Exclude development files
-.env.local
-.env.*.local
+# Exclude development and secret env files
+.env
+.env.*
+!.env.example
+dist/
+.hurl/
+*.test.ts
+vitest.config.ts
 
 # Exclude IDE files
 .vscode/

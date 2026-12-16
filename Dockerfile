@@ -1,4 +1,9 @@
 # -------------------------
+# Static FFprobe Stage (multi-arch, ~40MB vs ~400MB apt ffmpeg)
+# -------------------------
+FROM mwader/static-ffmpeg:7.1 AS ffprobe
+
+# -------------------------
 # Builder Stage
 # -------------------------
 FROM node:24-bookworm-slim AS builder
@@ -37,22 +42,27 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=55913
 
-# Install runtime dependencies: ffmpeg for media info, wget & ca-certificates for healthchecks and HTTPS
+# Install minimal runtime dependencies: tini for PID-1 zombie reaping, wget for healthcheck, ca-certificates for HTTPS
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    wget \
     ca-certificates \
+    tini \
+    wget \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy compiled artifacts and runtime assets
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/drizzle ./drizzle
-COPY --from=builder /app/drizzle.config.ts ./drizzle.config.ts
-COPY --from=builder /app/drizzle-supporter.config.ts* ./
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/CHANGELOG.md ./CHANGELOG.md
+# Copy static ffprobe binary (built with OpenSSL HTTPS/TLS support)
+COPY --from=ffprobe /ffprobe /usr/local/bin/ffprobe
+
+# Copy compiled artifacts and runtime assets owned by non-root node user
+COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/package.json ./package.json
+COPY --from=builder --chown=node:node /app/drizzle ./drizzle
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/CHANGELOG.md ./CHANGELOG.md
+
+RUN chown node:node /app
+
+USER node
 
 EXPOSE 55913
 
@@ -61,6 +71,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=2 \
 
 LABEL maintainer="yastream"
 LABEL description="Stremio addon to stream asian dramas, series and movie"
-LABEL org.opencontainers.image.source="https://github.com/hoangtamthai/yastream"
+LABEL org.opencontainers.image.source="https://github.com/andreeesee/yastream"
 
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "dist/server.js"]
