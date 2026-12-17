@@ -71,7 +71,7 @@ export class DramaniceScraper extends BaseProvider {
    */
   async searchDramanice(title: string): Promise<DramaniceSearchItem[]> {
     try {
-      const searchUrl = `${this.baseUrl}/?keyword_search=${encodeURIComponent(title)}`;
+      const searchUrl = `${this.baseUrl}/?s=${encodeURIComponent(title)}`;
       this.logger.log(`Searching Dramanice: ${searchUrl}`);
       const html = await axiosGet<string>(searchUrl, {
         headers: {
@@ -83,15 +83,25 @@ export class DramaniceScraper extends BaseProvider {
       if (!html) return [];
 
       const results: DramaniceSearchItem[] = [];
-      // Match each list item inside <ul class="items">
-      const itemRegex =
-        /<li[^>]*class=["'][^"']*SUB[^"']*["'][^>]*>[\s\S]*?<a\s+[^>]*href=["']([^"']+)["'][^>]*title=["']([^"']+)["'][\s\S]*?(?:data-src=["']([^"']+)["'])?[\s\S]*?<\/li>/gi;
-      let match: RegExpExecArray | null;
+      // Match each list item inside <ul class="items"> (search results use plain <li>, homepage uses <li class="SUB">)
+      const ulMatch = html.match(
+        /<ul[^>]*class=["'][^"']*\bitems\b[^"']*["'][^>]*>([\s\S]*?)<\/ul>/i,
+      );
+      const listHtml = ulMatch?.[1] ?? "";
+      const liRegex = /<li\b[^>]*>([\s\S]*?)<\/li>/gi;
+      let liMatch: RegExpExecArray | null;
 
-      while ((match = itemRegex.exec(html)) !== null) {
-        const rawHref = match[1];
-        const rawTitle = match[2];
-        const poster = match[3];
+      while ((liMatch = liRegex.exec(listHtml)) !== null) {
+        const liBody = liMatch[1] ?? "";
+        const aMatch = liBody.match(
+          /<a\s+[^>]*href=["']([^"']+)["'][^>]*title=["']([^"']+)["']/i,
+        );
+        const imgMatch = liBody.match(
+          /(?:data-src|src)=["'](https?:\/\/[^"']+)["']/i,
+        );
+        const rawHref = aMatch?.[1];
+        const rawTitle = aMatch?.[2];
+        const poster = imgMatch?.[1];
 
         if (rawHref && rawTitle) {
           const cleanUrl = rawHref.startsWith("http")
@@ -357,7 +367,7 @@ export class DramaniceScraper extends BaseProvider {
       }
 
       // 2. Fuzzy match title
-      const matched = matchTitle(searchItems, title);
+      const matched = matchTitle(searchItems, title, year, season);
       const targetDrama = matched?.[0] || searchItems[0];
       if (!targetDrama) return [];
 
