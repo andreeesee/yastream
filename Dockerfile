@@ -6,7 +6,7 @@ FROM mwader/static-ffmpeg:7.1 AS ffprobe
 # -------------------------
 # Builder Stage
 # -------------------------
-FROM node:24-bookworm-slim AS builder
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS builder
 
 WORKDIR /app
 
