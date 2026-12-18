@@ -29,8 +29,14 @@ COPY . .
 # Build application
 RUN pnpm run build
 
-# Remove development dependencies
-RUN pnpm prune --prod
+# Install ARM64 production dependencies natively on BUILDPLATFORM (pulls linux-arm64 optional native binaries like lightningcss)
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS prod-deps
+WORKDIR /app
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV CI=false
+RUN npm install -g pnpm
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* ./
+RUN pnpm install --prod --frozen-lockfile --config.supportedArchitectures.os=linux --config.supportedArchitectures.cpu=arm64 --config.supportedArchitectures.libc=glibc
 
 # -------------------------
 # Production Stage
@@ -54,7 +60,7 @@ COPY --from=ffprobe /ffprobe /usr/local/bin/ffprobe
 
 # Copy compiled artifacts and runtime assets owned by non-root node user
 COPY --from=builder --chown=node:node /app/dist ./dist
-COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/package.json ./package.json
 COPY --from=builder --chown=node:node /app/drizzle ./drizzle
 COPY --from=builder --chown=node:node /app/public ./public
