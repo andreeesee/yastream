@@ -241,8 +241,10 @@ export async function axiosGet<T>(
           ENV.KISSKH_USE_FLARESOLVERR &&
           cookies == null;
         if (useFlaresolverrCookie) {
-          const refreshed = await refreshKisskhCookies(url);
-          if (refreshed.url === url && refreshed.response) {
+          const isPngApi = /\.png(\?|$)/i.test(url);
+          const solveUrl = isPngApi ? `${new URL(url).origin}/` : url;
+          const refreshed = await refreshKisskhCookies(solveUrl);
+          if (!isPngApi && refreshed.url === url && refreshed.response) {
             clearTimeout(timeoutId);
             const data = parseDataFromFlaresolverr(refreshed.response);
             if (cacheClients.includes(http)) {
@@ -252,7 +254,7 @@ export async function axiosGet<T>(
           }
           if (refreshed.cookies) {
             cookies = refreshed.cookies;
-          } else {
+          } else if (!isPngApi) {
             // Solver bypassed challenge without issuing cf_clearance (e.g. TRAWL/Camoufox)
             const directSol = await getFlareSolverr(url, "kisskh", 3);
             if (!directSol?.solution?.response) {
@@ -293,11 +295,31 @@ export async function axiosGet<T>(
           error instanceof AxiosError && error.response?.status;
         if (
           http === kisskhClient &&
-          ENV.KISSKH_USE_FLARESOLVERR &&
-          errorStatus === HttpStatusCode.Forbidden
+          errorStatus === HttpStatusCode.Forbidden &&
+          ENV.FLARESOLVERR_URL
         ) {
           cache.delete("kisskh:cookies");
           cache.delete("kisskh:userAgent");
+          // Dynamic auto-fallback: solve Cloudflare on the origin HTML page (never .png)
+          // to obtain fresh cf_clearance cookies & User-Agent, then retry direct.
+          try {
+            const isPngApi = /\.png(\?|$)/i.test(url);
+            const solveUrl = isPngApi ? `${new URL(url).origin}/` : url;
+            logger.warn(
+              `KissKH 403 on ${url} — auto-falling back to FlareSolverr via ${solveUrl}`,
+            );
+            const refreshed = await refreshKisskhCookies(solveUrl);
+            if (!isPngApi && refreshed.url === url && refreshed.response) {
+              clearTimeout(timeoutId);
+              const data = parseDataFromFlaresolverr(refreshed.response);
+              if (cacheClients.includes(http)) {
+                cache.set(urlKey, data, cacheMs);
+              }
+              return data as T;
+            }
+          } catch (fsErr) {
+            logger.warn(`KissKH FlareSolverr auto-fallback failed: ${fsErr}`);
+          }
         }
         isRateLimit =
           errorStatus === HttpStatusCode.TooManyRequests ||
