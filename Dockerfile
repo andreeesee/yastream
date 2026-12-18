@@ -36,7 +36,8 @@ ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV CI=false
 RUN npm install -g pnpm
 COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* ./
-RUN pnpm install --prod --frozen-lockfile --config.supportedArchitectures.os=linux --config.supportedArchitectures.cpu=arm64 --config.supportedArchitectures.libc=glibc
+RUN pnpm install --prod --frozen-lockfile --os=linux --cpu=arm64 --libc=glibc \
+    && find node_modules -name "lightningcss.linux-arm64-gnu.node" | grep -q .
 
 # -------------------------
 # Production Stage
