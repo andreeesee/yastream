@@ -11,7 +11,7 @@
     <!-- Tom Select https://tom-select.js.org/ -->
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.5.2/dist/css/tom-select.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.5.2/dist/js/tom-select.complete.min.js"></script>
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/style.css?v=2">
 </head>
 
 <body>
@@ -89,11 +89,20 @@
                                 <input class="switch" type="checkbox" id="catalog.kissbae" />
                             </div>
                             <select id="kissbae-catalog" name="kissbaeCatalog[]" multiple placeholder="Select KissBae catalogs…" autocomplete="off">
+                                <option value="kissbae.movie.Korean">Korean movie</option>
                                 <option value="kissbae.series.Korean">Korean series</option>
+                                <option value="kissbae.movie.Chinese">Chinese movie</option>
                                 <option value="kissbae.series.Chinese">Chinese series</option>
+                                <option value="kissbae.movie.Japanese">Japanese movie</option>
                                 <option value="kissbae.series.Japanese">Japanese series</option>
+                                <option value="kissbae.movie.HongKong">Hong Kong movie</option>
+                                <option value="kissbae.series.HongKong">Hong Kong series</option>
+                                <option value="kissbae.movie.Taiwanese">Taiwanese movie</option>
+                                <option value="kissbae.series.Taiwanese">Taiwanese series</option>
+                                <option value="kissbae.movie.Thai">Thai movie</option>
                                 <option value="kissbae.series.Thai">Thai series</option>
-                                <option value="kissbae.movie.Movie">Asian movies</option>
+                                <option value="kissbae.movie.US">US movie</option>
+                                <option value="kissbae.series.US">US series</option>
                             </select>
                         </div>
 
@@ -107,11 +116,18 @@
                                 <input class="switch" type="checkbox" id="catalog.asiantv" />
                             </div>
                             <select id="asiantv-catalog" name="asiantvCatalog[]" multiple placeholder="Select AsianTV catalogs…" autocomplete="off">
+                                <option value="asiantv.movie.Korean">Korean movie</option>
                                 <option value="asiantv.series.Korean">Korean series</option>
+                                <option value="asiantv.movie.Chinese">Chinese movie</option>
                                 <option value="asiantv.series.Chinese">Chinese series</option>
+                                <option value="asiantv.movie.US">US movie</option>
+                                <option value="asiantv.series.US">US series</option>
+                                <option value="asiantv.movie.Japanese">Japanese movie</option>
                                 <option value="asiantv.series.Japanese">Japanese series</option>
-                                <option value="asiantv.series.Thai">Thai series</option>
-                                <option value="asiantv.movie.Movie">Asian movies</option>
+                                <option value="asiantv.movie.Cantonese">Cantonese movie</option>
+                                <option value="asiantv.series.Cantonese">Cantonese series</option>
+                                <option value="asiantv.movie.Taiwanese">Taiwanese movie</option>
+                                <option value="asiantv.series.Taiwanese">Taiwanese series</option>
                             </select>
                         </div>
 
@@ -381,7 +397,7 @@
     </div>
 
     <span style="display: none;" id="defaultConfig">{{DEFAULT_CONFIG}}</span>
-    <script src="/js/landing.js"></script>
+    <script src="/js/landing.js?v=2"></script>
     <script>
         (function () {
             const btn = document.getElementById("themeToggle");
