@@ -12,6 +12,7 @@ import { Logger } from "../utils/logger.js";
 import { ContentDetail } from "./meta.js";
 
 export enum Provider {
+  MERGED = "merged",
   KISSKH = "kisskh",
   KISSBAE = "kissbae",
   ASIANTV = "asiantv",

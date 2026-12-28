@@ -33,6 +33,7 @@ export enum Prefix {
   IMDB = "tt",
   TMDB = "tmdb",
   TVDB = "tvdb",
+  MERGED = "merged",
   IDRAMA = "idrama",
   KISSKH = "kisskh",
   KISSBAE = "kissbae",
@@ -101,6 +102,7 @@ export function getMetaId(
 }
 
 const providerShortName: Record<string, string> = {
+  [Prefix.MERGED]: "Merged",
   [Prefix.KISSKH]: "KKH",
   [Prefix.KISSBAE]: "KissBae",
   [Prefix.ASIANTV]: "AsianTV",
@@ -122,11 +124,18 @@ function buildCatalogMap(catalogs: string[] = defaultCatalogs) {
           ]
         : [{ name: "skip", isRequired: false }];
     const providerLabel = (prefix && providerShortName[prefix]) || prefix || "";
-    const typeLabel = type ? type.charAt(0).toUpperCase() + type.slice(1) : "";
+    const prettyName =
+      name === "HongKong" ? "Hong Kong / Cantonese" : name;
+    const typeLabel =
+      type === "movie"
+        ? "Movies"
+        : type
+          ? type.charAt(0).toUpperCase() + type.slice(1)
+          : "";
     const labelPart =
-      name && providerLabel.toLowerCase() !== name.toLowerCase()
-        ? `${providerLabel} ${name}`
-        : providerLabel || name || "";
+      prettyName && providerLabel.toLowerCase() !== prettyName.toLowerCase()
+        ? `${providerLabel} ${prettyName}`
+        : providerLabel || prettyName || "";
     const catalogName = typeLabel
       ? `[${displayName}] ${labelPart} - ${typeLabel}`
       : `[${displayName}] ${labelPart}`;

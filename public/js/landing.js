@@ -93,6 +93,7 @@ function newTomSelect(selector) {
     hideSelected: true,
   });
 }
+const mergedSelect = newTomSelect("#merged-catalog");
 const kisskhSelect = newTomSelect("#kisskh-catalog");
 const kissbaeSelect = newTomSelect("#kissbae-catalog");
 const asiantvSelect = newTomSelect("#asiantv-catalog");
@@ -101,6 +102,8 @@ const onetouchtvSelect = newTomSelect("#onetouchtv-catalog");
 
 function getTomSelect(catalog) {
   switch (catalog) {
+    case "merged":
+      return mergedSelect;
     case "kisskh":
       return kisskhSelect;
     case "kissbae":
@@ -116,6 +119,7 @@ function getTomSelect(catalog) {
   }
 }
 const catalogs = [
+  "merged",
   "kisskh",
   "kissbae",
   "asiantv",

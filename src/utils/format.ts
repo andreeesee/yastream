@@ -169,6 +169,108 @@ export function buildReleaseFields(
   return {};
 }
 
+type ReleaseMetaLike = {
+  id: string;
+  name: string;
+  released?: string;
+  releaseInfo?: string;
+  poster?: string;
+};
+
+function getReleaseTimestamp(item: ReleaseMetaLike): number {
+  if (item.released) {
+    const ts = Date.parse(item.released);
+    if (!Number.isNaN(ts)) return ts;
+  }
+  if (item.releaseInfo) {
+    const match = /\b(19\d{2}|20\d{2})\b/.exec(item.releaseInfo);
+    if (match?.[1]) {
+      return Date.UTC(Number.parseInt(match[1], 10), 0, 1);
+    }
+  }
+  return Number.NEGATIVE_INFINITY;
+}
+
+export function sortMetasByReleaseDate<T extends { id: string; name: string }>(
+  metas: T[],
+): T[] {
+  return [...metas].sort(
+    (a, b) =>
+      getReleaseTimestamp(b as ReleaseMetaLike) -
+      getReleaseTimestamp(a as ReleaseMetaLike),
+  );
+}
+
+function isExactReleaseDate(released?: string): boolean {
+  if (!released) return false;
+  return !released.endsWith("-01-01T00:00:00.000Z");
+}
+
+function metaQualityScore(item: ReleaseMetaLike): number {
+  let score = 0;
+  if (item.id.startsWith("tt")) score += 4;
+  if (isExactReleaseDate(item.released)) score += 2;
+  else if (item.released) score += 1;
+  if (item.poster) score += 1;
+  return score;
+}
+
+export function deduplicateMetas<T extends { id: string; name: string }>(
+  metas: T[],
+): T[] {
+  const results: T[] = [];
+  const keyToIndex = new Map<string, number>();
+
+  for (const item of metas) {
+    const m = item as ReleaseMetaLike;
+    const keys: string[] = [];
+    if (m.id.startsWith("tt")) {
+      keys.push(`imdb:${m.id.toLowerCase()}`);
+    } else {
+      keys.push(`id:${m.id.toLowerCase()}`);
+    }
+
+    const strippedName = m.name
+      .replace(/\s*\((?:Cantonese|Mandarin|Dub|Sub|Eng\s*Sub|粵|國)[^)]*\)\s*/gi, " ")
+      .trim();
+    const { title: baseTitle, year: titleYear } = extractTitle(strippedName);
+    const normTitle = normalize(baseTitle || strippedName);
+    const yearStr =
+      m.releaseInfo?.match(/\b(19\d{2}|20\d{2})\b/)?.[1] ||
+      (titleYear ? String(titleYear) : "");
+
+    if (normTitle) {
+      keys.push(`title:${normTitle}:${yearStr}`);
+      if (!yearStr) {
+        keys.push(`titleonly:${normTitle}`);
+      }
+    }
+
+    let existingIdx: number | undefined;
+    for (const k of keys) {
+      const idx = keyToIndex.get(k);
+      if (idx !== undefined) {
+        existingIdx = idx;
+        break;
+      }
+    }
+
+    if (existingIdx === undefined) {
+      const newIdx = results.length;
+      results.push(item);
+      for (const k of keys) keyToIndex.set(k, newIdx);
+    } else {
+      const existing = results[existingIdx]! as ReleaseMetaLike;
+      if (metaQualityScore(m) > metaQualityScore(existing)) {
+        results[existingIdx] = item;
+      }
+      for (const k of keys) keyToIndex.set(k, existingIdx);
+    }
+  }
+
+  return results;
+}
+
 const PROVIDER_LABELS: Record<string, string> = {
   kisskh: "KissKH",
   kissbae: "KissBae",

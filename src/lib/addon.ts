@@ -34,9 +34,11 @@ import { cache, TTL_MS, TTL_SECS } from "../utils/cache.js";
 import { safeYear } from "../utils/date.js";
 import { ENV } from "../utils/env.js";
 import {
+  deduplicateMetas,
   extractTitle,
   formatYaStream,
   getStreamSortPriority,
+  sortMetasByReleaseDate,
 } from "../utils/format.js";
 import { Logger } from "../utils/logger.js";
 import { defaultConfig, Prefix, UserConfig } from "./manifest.js";
@@ -518,11 +520,105 @@ async function getContent(
   return null;
 }
 
+const MERGED_REGION_SOURCES: Record<
+  string,
+  Array<{ provider: Provider; country: string }>
+> = {
+  Korean: [
+    { provider: Provider.KISSKH, country: "Korean" },
+    { provider: Provider.KISSBAE, country: "Korean" },
+    { provider: Provider.ASIANTV, country: "Korean" },
+  ],
+  Chinese: [
+    { provider: Provider.KISSKH, country: "Chinese" },
+    { provider: Provider.KISSBAE, country: "Chinese" },
+    { provider: Provider.ASIANTV, country: "Chinese" },
+  ],
+  Japanese: [
+    { provider: Provider.KISSKH, country: "Japanese" },
+    { provider: Provider.KISSBAE, country: "Japanese" },
+    { provider: Provider.ASIANTV, country: "Japanese" },
+  ],
+  HongKong: [
+    { provider: Provider.KISSKH, country: "Hongkong" },
+    { provider: Provider.KISSBAE, country: "HongKong" },
+    { provider: Provider.ASIANTV, country: "Cantonese" },
+  ],
+  Taiwanese: [
+    { provider: Provider.KISSKH, country: "Taiwanese" },
+    { provider: Provider.KISSBAE, country: "Taiwanese" },
+    { provider: Provider.ASIANTV, country: "Taiwanese" },
+  ],
+  Thai: [
+    { provider: Provider.KISSKH, country: "Thai" },
+    { provider: Provider.KISSBAE, country: "Thai" },
+  ],
+  US: [
+    { provider: Provider.KISSKH, country: "US" },
+    { provider: Provider.KISSBAE, country: "US" },
+    { provider: Provider.ASIANTV, country: "US" },
+  ],
+  Philippine: [{ provider: Provider.KISSKH, country: "Philippine" }],
+};
+
+async function handleMergedCatalog(
+  args: AddonCatalogHandlerArgs,
+  config: UserConfig,
+): Promise<MetaPreview[]> {
+  const [, typeStr, region] = args.id.split(".");
+  const sources = region ? MERGED_REGION_SOURCES[region] : undefined;
+  if (!sources?.length) {
+    logger.warn(`Merged catalog region not found: ${args.id}`);
+    return [];
+  }
+
+  const { skip, search } = args.extra;
+  const settled = await Promise.allSettled(
+    sources.map(async ({ provider: provName, country }) => {
+      const provider = providersMap.get(provName);
+      if (!provider) return [];
+      const subId = `${provName}.${typeStr || args.type}.${country}`;
+      const subKey = `catalog:${args.type}:${subId}:${skip}:${search}:${config.nsfw}:${config.poster}`;
+      const cached: ({ metas: MetaPreview[] } & Cache) | null = cache.get(subKey);
+      if (cached?.metas) return cached.metas;
+
+      const subArgs: AddonCatalogHandlerArgs = {
+        ...args,
+        id: subId,
+      };
+      const rawMetas = search
+        ? await provider.searchCatalog(subArgs, config)
+        : await provider.getCatalog(subArgs, config);
+      const metas = search ? rawMetas : sortMetasByReleaseDate(rawMetas);
+      if (metas.length > 0) {
+        cache.set(
+          subKey,
+          { metas, cacheMaxAge: 2 * 60 * 60 },
+          4 * 60 * 60 * 1000,
+        );
+      }
+      return metas;
+    }),
+  );
+
+  const combined = settled.flatMap((res, idx) => {
+    if (res.status === "fulfilled") return res.value;
+    logger.warn(
+      `Merged source ${sources[idx]?.provider} failed for ${args.id}: ${res.reason}`,
+    );
+    return [];
+  });
+
+  const deduped = deduplicateMetas(combined);
+  return search ? deduped : sortMetasByReleaseDate(deduped);
+}
+
 export async function buildCatalogHandler(
   args: AddonCatalogHandlerArgs,
   config: UserConfig = defaultConfig,
 ): Promise<{ metas: MetaPreview[] } & Cache> {
   // id | kisskh.movie.Korean
+  // id | merged.movie.Korean
   // id | idrama
   logger.log(`Catalog | ${args.id}`);
   try {
@@ -531,11 +627,24 @@ export async function buildCatalogHandler(
     const catalogKey = `catalog:${type}:${id}:${skip}:${search}:${config.nsfw}:${config.poster}`;
     const cacheCatalog = cache.get(catalogKey);
     if (cacheCatalog) return cacheCatalog;
-    const filteredProviders = filterProvider(providers, id, config, "catalog");
     const [prefix] = id.split(".");
     if (!prefix) {
       return { metas: [] };
     }
+    if (prefix === Prefix.MERGED) {
+      if (!config.catalog.includes(Provider.MERGED)) {
+        logger.error(`Provider ${Provider.MERGED} is not selected`);
+        return { metas: [] };
+      }
+      const metas = await handleMergedCatalog(args, config);
+      const metaPreviews: { metas: MetaPreview[] } & Cache = { metas };
+      if (metas.length > 0) {
+        metaPreviews.cacheMaxAge = 2 * 60 * 60;
+        cache.set(catalogKey, metaPreviews, 4 * 60 * 60 * 1000);
+      }
+      return metaPreviews;
+    }
+    const filteredProviders = filterProvider(providers, id, config, "catalog");
     const providerName = prefix as Provider;
     const provider = providersMap.get(providerName);
     if (!provider) {
@@ -546,9 +655,10 @@ export async function buildCatalogHandler(
       logger.error(`Provider ${providerName} is not selected`);
       return { metas: [] };
     }
-    const metas = search
+    const rawMetas = search
       ? await provider.searchCatalog(args, config)
       : await provider.getCatalog(args, config);
+    const metas = search ? rawMetas : sortMetasByReleaseDate(rawMetas);
     const metaPreviews: { metas: MetaPreview[] } & Cache = { metas: metas };
     if (metas.length > 0) {
       metaPreviews.cacheMaxAge = 2 * 60 * 60;
