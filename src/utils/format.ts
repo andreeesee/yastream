@@ -111,6 +111,64 @@ export function safeParseYear(
   return fallbackYear;
 }
 
+export function extractYearFromTitle(title?: string | null): number | undefined {
+  if (!title) return undefined;
+  const bracketed = /[\(\[]\s*(19\d{2}|20\d{2})\s*[\)\]]/.exec(title);
+  if (bracketed?.[1]) return Number.parseInt(bracketed[1], 10);
+  const bare = /\b(19\d{2}|20\d{2})\b/.exec(title);
+  if (bare?.[1]) return Number.parseInt(bare[1], 10);
+  return undefined;
+}
+
+export function buildReleaseFields(
+  title?: string | null,
+  year?: number | string | null,
+  releaseDate?: string | null,
+): { releaseInfo?: string; released?: string } {
+  // 1. Exact release date (e.g. TMDB "YYYY-MM-DD" or ISO string)
+  if (releaseDate && typeof releaseDate === "string") {
+    const trimmed = releaseDate.trim();
+    if (trimmed) {
+      const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+        ? `${trimmed}T00:00:00.000Z`
+        : trimmed;
+      const parsed = new Date(normalized);
+      if (!Number.isNaN(parsed.getTime())) {
+        const y = parsed.getUTCFullYear();
+        if (y >= 1900 && y <= 2100) {
+          return {
+            releaseInfo: String(y),
+            released: parsed.toISOString(),
+          };
+        }
+      }
+    }
+  }
+
+  // 2. Explicit year from TMDB or provider
+  let validYear: number | undefined;
+  if (typeof year === "number" && Number.isFinite(year) && year >= 1900 && year <= 2100) {
+    validYear = Math.trunc(year);
+  } else if (typeof year === "string") {
+    const match = /\b(19\d{2}|20\d{2})\b/.exec(year);
+    if (match?.[1]) validYear = Number.parseInt(match[1], 10);
+  }
+
+  // 3. Fallback: extract year from title if no release info was found
+  if (!validYear) {
+    validYear = extractYearFromTitle(title);
+  }
+
+  if (validYear) {
+    return {
+      releaseInfo: String(validYear),
+      released: `${validYear}-01-01T00:00:00.000Z`,
+    };
+  }
+
+  return {};
+}
+
 const PROVIDER_LABELS: Record<string, string> = {
   kisskh: "KissKH",
   kissbae: "KissBae",

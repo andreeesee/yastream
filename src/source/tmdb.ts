@@ -127,6 +127,7 @@ class TMDBService extends BaseMeta {
           overview: result.overview,
           thumbnail: thumbnail,
           year: year,
+          ...(result.first_air_date ? { releaseDate: result.first_air_date } : {}),
           type: "series",
           tmdbId: result.id,
         };
@@ -213,6 +214,7 @@ class TMDBService extends BaseMeta {
           title: series.name,
           overview: series.overview,
           year: year,
+          ...(series.first_air_date ? { releaseDate: series.first_air_date } : {}),
           type: "series",
           tmdbId: series.id,
           imdbId: imdbId,
@@ -295,6 +297,7 @@ class TMDBService extends BaseMeta {
       overview: movie.overview,
       thumbnail: thumbnail,
       year: year,
+      ...(movie.release_date ? { releaseDate: movie.release_date } : {}),
       type: "movie",
       tmdbId: movie.id,
     };
@@ -320,6 +323,7 @@ class TMDBService extends BaseMeta {
         overview: movie.overview,
         thumbnail: thumbnail,
         year: year,
+        ...(movie.release_date ? { releaseDate: movie.release_date } : {}),
         type: "movie",
         tmdbId: movie.id,
       };
@@ -352,6 +356,7 @@ class TMDBService extends BaseMeta {
         title: series.name,
         overview: series.overview,
         year: year,
+        ...(series.first_air_date ? { releaseDate: series.first_air_date } : {}),
         type: "series",
         tmdbId: series.id,
         thumbnail: thumbnail,

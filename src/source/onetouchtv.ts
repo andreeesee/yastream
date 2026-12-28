@@ -33,7 +33,7 @@ import {
   OnetouchEpisodeError,
   OnetouchSearchError,
 } from "../utils/error.js";
-import { cleanUrl, extractTitle, formatStreamTitle } from "../utils/format.js";
+import { buildReleaseFields, cleanUrl, extractTitle, formatStreamTitle } from "../utils/format.js";
 import { matchTitle } from "../utils/fuse.js";
 import { probeStreamInfo } from "../utils/info.js";
 import { CountryCode, iso639FromCountryCode } from "../utils/language.js";
@@ -210,12 +210,20 @@ export class OnetouchtvScrapper extends BaseProvider {
         return item;
       }),
     );
-    const searches: MetaPreview[] = posterResults.map((item) => ({
-      id: `${Prefix.ONETOUCHTV}:${item.id}`,
-      name: item.title,
-      poster: item.image,
-      type: type,
-    }));
+    const searches: MetaPreview[] = posterResults.map((item, index) => {
+      const tmdbDetail = tmdbDetails[index];
+      return {
+        id: `${Prefix.ONETOUCHTV}:${item.id}`,
+        name: item.title,
+        poster: item.image,
+        type: type,
+        ...buildReleaseFields(
+          item.title,
+          tmdbDetail?.year || item.year,
+          tmdbDetail?.releaseDate,
+        ),
+      };
+    });
 
     return searches;
   }
@@ -318,6 +326,11 @@ export class OnetouchtvScrapper extends BaseProvider {
             poster: item.image,
             background: item.image,
             type: type,
+            ...buildReleaseFields(
+              item.title,
+              tmdbDetail?.year || item.year,
+              tmdbDetail?.releaseDate,
+            ),
           };
           metaDetail.poster = poster;
           if (type === "movie") {

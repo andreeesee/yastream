@@ -36,7 +36,7 @@ import {
   KisskhTokenError,
   RateLimitError,
 } from "../utils/error.js";
-import { cleanUrl, formatStreamTitle, parseOrigin } from "../utils/format.js";
+import { buildReleaseFields, cleanUrl, formatStreamTitle, parseOrigin } from "../utils/format.js";
 import { matchTitle } from "../utils/fuse.js";
 import { probeStreamInfo } from "../utils/info.js";
 import { CountryCode, iso639FromCountryCode } from "../utils/language.js";
@@ -221,6 +221,11 @@ export class KissKHScraperr extends BaseProvider {
           type: type,
           background: kissItem.thumbnail,
           poster: poster,
+          ...buildReleaseFields(
+            kissItem.title,
+            tmdbDetail?.year,
+            tmdbDetail?.releaseDate,
+          ),
         };
         return meta;
       }),
@@ -345,6 +350,11 @@ export class KissKHScraperr extends BaseProvider {
           type: type,
           background: kissItem.thumbnail,
           poster,
+          ...buildReleaseFields(
+            kissItem.title,
+            tmdbDetail?.year,
+            tmdbDetail?.releaseDate,
+          ),
         };
 
         if (type === "movie") {

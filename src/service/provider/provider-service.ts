@@ -15,7 +15,7 @@ import { getPosterUrl } from "../../source/poster/poster.js";
 import { Provider } from "../../source/provider.js";
 import { tmdb } from "../../source/tmdb.js";
 import { TTL_MS } from "../../utils/cache.js";
-import { extractTitle, safeParseYear } from "../../utils/format.js";
+import { buildReleaseFields, extractTitle, safeParseYear } from "../../utils/format.js";
 
 export interface CatalogPreviewInput {
   provider: Provider;
@@ -323,7 +323,12 @@ class ProviderService {
     })();
 
     const [poster] = await Promise.all([posterPromise, dbPromise]);
-    const meta: MetaDetail = { id, type, name: title, poster };
+    const releaseFields = buildReleaseFields(
+      title,
+      year ?? tmdbDetail?.year,
+      tmdbDetail?.releaseDate,
+    );
+    const meta: MetaDetail = { id, type, name: title, poster, ...releaseFields };
     if (includeBackground) {
       meta.background = sitePoster;
     }
