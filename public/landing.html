@@ -1,402 +1,402 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
-    <title>yastream</title>
+    <meta charset="UTF-8">
+    <title>YaStream — Self-Hosted Asian Drama &amp; Movie Addon</title>
     <meta name="description"
-        content="Yet Another Stream. Stream asian dramas, series and movies directly with multiple providers. Support catalogs with country selection. Powered by TMDB and TVDB for metadata.">
-    </meta>
+        content="Self-hosted Asian drama, anime, series and movie Stremio addon with KissKH, KissBae, AsianTV, OneTouchTV, DramaNice, and AIOMetadata-first support.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="og:type" content="website">
-    <meta name="og:title" content="yastream">
-    <meta name="og:description"
-        content="Yet Another Stream. Stream asian dramas, series and movies directly with multiple providers. Support catalogs with country selection. Powered by TMDB and TVDB for metadata.">
-    </meta>
-    <meta name="og:image"
-        content="https://og.tamthai.de/api/og?title=yastream&description=Stream%20asian%20dramas%2C%20series%2C%20and%20movies.%20Created%20by%20tamthai.de">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="yastream">
-    <meta name="twitter:description"
-        content="Yet Another Stream. Stream asian dramas, series and movies directly with multiple providers. Support catalogs with country selection. Powered by TMDB and TVDB for metadata.">
-    </meta>
-    <meta name="twitter:image"
-        content="https://og.tamthai.de/api/og?title=yastream&description=Stream%20asian%20dramas%2C%20series%2C%20and%20movies.%20Created%20by%20tamthai.de">
     <link rel="icon" href="/img/yas.png">
-    <link rel="stylesheet" href="/css/style.css">
-    <!-- Umami tracking -->
-    <script defer src="{{UMAMI_URL}}/script.js" data-website-id="{{UMAMI_WEBSITE_ID}}"></script>
     <!-- Tom Select https://tom-select.js.org/ -->
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.5.2/dist/css/tom-select.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.5.2/dist/js/tom-select.complete.min.js"></script>
+    <link rel="stylesheet" href="/css/style.css">
 </head>
 
 <body>
-    <div class="container">
-        <!-- Title -->
-        <header id="title">
-            <div style="display: flex; justify-content: center;">
-                <div style="position: relative; width: fit-content;">
-                    <div
-                        style="background-color: var(--foreground); z-index: 1; padding-top: 20px; position: absolute; width: 50px; height: 50px; top: -10px;left: -10px;">
+    <div class="top-stripe"></div>
+
+    <div class="page-wrap">
+        <!-- Header -->
+        <header id="title" class="hero">
+            <div class="hero-left">
+                <div class="brand-badge">
+                    <img src="/img/yas.png" alt="YaStream" onerror="this.style.display='none'">
+                </div>
+                <div>
+                    <div class="title-row">
+                        <h1>YaStream</h1>
+                        <span id="versionTag" class="version-pill" title="View changelog">v{{VERSION}}</span>
+                        <span class="edition-pill">Custom Edition</span>
                     </div>
-                    <h1>yastream</h1>
-                    <div
-                        style="background-color: var(--foreground); position: absolute; width: 50px; height: 50px; bottom: -10px;right: -10px;">
-                    </div>
+                    <p class="hero-sub">
+                        Direct Asian drama, series &amp; movie streams — KissKH direct-first, KissBae, AsianTV, OneTouchTV, DramaNice &amp; AIOMetadata fallback.
+                    </p>
                 </div>
             </div>
-            <h2>Yet Another Stream</h2>
-            <h3 id="versionTag" style="cursor: pointer; text-decoration: underline dotted;">v{{VERSION}}</h3>
-            <p>Stream Asian Dramas, Series and Movies directly from multiple sources. Powered by <a target="_blank"
-                    rel="noopener noreferrer" href="https://themoviedb.org">TMDB</a> and <a target="_blank"
-                    rel="noopener noreferrer" href="https://www.thetvdb.com">TVDB</a> for metadata.</p>
+            <button type="button" id="themeToggle" class="theme-btn" title="Toggle dark/light mode">☀️</button>
         </header>
 
-        <!-- Configure -->
-        <form id="configureForm">
-            <section id="configure" class="configure">
-                <!-- Catalog -->
-                <h3 class="configure-type">Catalog & Metadata</h3>
-                <div class="config-item">
-                    <label for="catalog.kisskh">kisskh | Multiple languages</label>
-                    <input type="checkbox" class="switch" id="catalog.kisskh" />
-                </div>
-                <!-- Catalog kisskh -->
-                <select id="kisskh-catalog" name="kisskhCatalog[]" multiple placeholder="Select a catalog"
-                    autocomplete="off">
-                    <option value="kisskh.movie.Korean">Korean movie</option>
-                    <option value="kisskh.series.Korean">Korean series</option>
-                    <option value="kisskh.movie.Chinese">Chinese movie</option>
-                    <option value="kisskh.series.Chinese">Chinese series</option>
-                    <option value="kisskh.movie.US">US movie</option>
-                    <option value="kisskh.series.US">US series</option>
-                    <option value="kisskh.movie.Thai">Thai movie</option>
-                    <option value="kisskh.series.Thai">Thai series</option>
-                    <option value="kisskh.movie.Philippine">Philippine movie</option>
-                    <option value="kisskh.series.Philippine">Philippine series</option>
-                    <option value="kisskh.movie.Japanese">Japanese movie</option>
-                    <option value="kisskh.series.Japanese">Japanese series</option>
-                    <option value="kisskh.movie.Hongkong">Hongkong movie</option>
-                    <option value="kisskh.series.Hongkong">Hongkong series</option>
-                    <option value="kisskh.movie.Taiwanese">Taiwanese movie</option>
-                    <option value="kisskh.series.Taiwanese">Taiwanese series</option>
-                </select>
-                <div class="config-item">
-                    <label for="catalog.onetouchtv">onetouchtv | Multiple languages</label>
-                    <input class="switch" type="checkbox" id="catalog.onetouchtv" />
-                </div>
-                <!-- Catalog onetouchtv -->
-                <select id="onetouchtv-catalog" name="onetouchtvCatalog[]" multiple placeholder="Select a catalog"
-                    autocomplete="off">
-                    <option value="onetouchtv.series.Popular">Popular series</option>
-                    <option value="onetouchtv.series.Korean">Korean series</option>
-                    <option value="onetouchtv.series.Chinese">Chinese series</option>
-                    <option value="onetouchtv.series.Thai">Thai series</option>
-                </select>
-                <!-- Catalog mkvdrama -->
-                <!-- <div class="config-item">
-                    <label for="catalog.mkvdrama">mkvdrama | Multiple languages </label>
-                    <input class="switch" type="checkbox" id="catalog.mkvdrama" />
-                </div>
-                <select id="mkvdrama-catalog" name="mkvdramaCatalog[]" multiple placeholder="Select a catalog"
-                    autocomplete="off">
-                    <option value="mkvdrama.series.Popular">Popular series</option>
-                    <option value="mkvdrama.series.Korean">Korean series</option>
-                    <option value="mkvdrama.series.Chinese">Chinese series</option>
-                    <option value="mkvdrama.series.Japanese">Japanese series</option>
-                    <option value="mkvdrama.series.Thai">Thai series</option>
-                    <option value="mkvdrama.series.Philippines">Philippines series</option>
-                </select> -->
-                <!-- Catalog iDrama -->
-                <div class="config-item">
-                    <label for="catalog.kissbae">kissbae | Multiple languages</label>
-                    <input class="switch" type="checkbox" id="catalog.kissbae" />
-                </div>
-                <select id="kissbae-catalog" name="kissbaeCatalog[]" multiple placeholder="Select a catalog"
-                    autocomplete="off">
-                    <option value="kissbae.series.Korean">Korean series</option>
-                    <option value="kissbae.series.Chinese">Chinese series</option>
-                    <option value="kissbae.series.Japanese">Japanese series</option>
-                    <option value="kissbae.series.Thai">Thai series</option>
-                    <option value="kissbae.movie.Movie">Asian movies</option>
-                </select>
-                <div class="config-item">
-                    <label for="catalog.asiantv">asiantv | English</label>
-                    <input class="switch" type="checkbox" id="catalog.asiantv" />
-                </div>
-                <select id="asiantv-catalog" name="asiantvCatalog[]" multiple placeholder="Select a catalog"
-                    autocomplete="off">
-                    <option value="asiantv.series.Korean">Korean series</option>
-                    <option value="asiantv.series.Chinese">Chinese series</option>
-                    <option value="asiantv.series.Japanese">Japanese series</option>
-                    <option value="asiantv.series.Thai">Thai series</option>
-                    <option value="asiantv.movie.Movie">Asian movies</option>
-                </select>
-                <div class="config-item">
-                    <label for="catalog.idrama">idrama | Khmer </label>
-                    <input class="switch" type="checkbox" id="catalog.idrama" />
-                </div>
-                <!-- Stream -->
-                <h3 class="configure-type">Stream and subtitles</h3>
-                <div class="config-item">
-                    <label for="stream.kisskh">kisskh | Multiple languages</label>
-                    <input class="switch" type="checkbox" id="stream.kisskh" />
-                </div>
-                <div class="config-item">
-                    <label for="stream.kissbae">kissbae | Multiple languages</label>
-                    <input class="switch" type="checkbox" id="stream.kissbae" />
-                </div>
-                <div class="config-item">
-                    <label for="stream.asiantv">asiantv | English</label>
-                    <input class="switch" type="checkbox" id="stream.asiantv" />
-                </div>
-                <div class="config-item">
-                    <label for="stream.onetouchtv">onetouchtv | Multiple languages</label>
-                    <input class="switch" type="checkbox" id="stream.onetouchtv" />
-                </div>
-                <div class="config-item">
-                    <label for="stream.dramanice">dramanice | English</label>
-                    <input class="switch" type="checkbox" id="stream.dramanice" />
-                </div>
-                <div class="config-item">
-                    <label for="stream.mkvdrama">mkvdrama | Multiple languages</label>
-                    <div class="tooltip">
-                        <svg class="icon">
-                            <use href="/icons.svg#info"></use>
-                        </svg>
-                        <div class="tooltip-text">
-                            <p>- Daily limit of 6GB for direct <b>Pixeldrain</b></p>
-                            <p>- Daily limit of 30GB for <b>Send.now</b> (required Mediaflow Proxy)</p>
-                            <p>- Gofile and Mega required <b>TorBox API Key</b></p>
-                            <p>- Use <b>TorBox</b> for unlimited access</p>
+        <!-- Main 2-column layout -->
+        <div class="layout">
+            <form id="configureForm" class="config-col">
+                <!-- 1. Catalogs -->
+                <section id="configure" class="card">
+                    <div class="card-head">
+                        <div>
+                            <h2 class="card-title">Catalogs</h2>
+                            <p class="card-desc">Choose which providers &amp; country catalogs appear in Stremio / AIOStreams.</p>
                         </div>
                     </div>
-                    <input class="switch" type="checkbox" id="stream.mkvdrama" />
-                </div>
-                <div class="config-item">
-                    <label for="stream.idrama">idrama | Khmer</label>
-                    <input class="switch" type="checkbox" id="stream.idrama" />
-                </div>
-                <div class="config-item">
-                    <label for="stream.kkphim">kkphim | Vietnamese</label>
-                    <div class="tooltip">
-                        <svg class="icon">
-                            <use href="/icons.svg#info"></use>
-                        </svg>
-                        <div class="tooltip-text">
-                            <p>- Some movies have DUB (thuyết minh)</p>
-                            <p>- Sometimes has AD</p>
-                            <p>- Requires VPN/Mediaflow-proxy from Vietnam</p>
-                        </div>
-                    </div>
-                    <input class="switch" type="checkbox" id="stream.kkphim" />
-                </div>
-                <h3 class="configure-type">Filter and display</h3>
-                <div class="config-item">
-                    <label for="meta">Force YaStream metadata</label>
-                    <div class="tooltip">
-                        <svg class="icon">
-                            <use href="/icons.svg#info"></use>
-                        </svg>
-                        <div class="tooltip-text">
-                            <p>- OFF (recommended): Uses AIOMetadata/IMDb when available, falls back to YaStream automatically when missing</p>
-                            <p>- ON: Always uses YaStream's own metadata</p>
-                        </div>
-                    </div>
-                    <input class="switch" type="checkbox" id="meta" />
-                </div>
-                <div class="config-item">
-                    <label for="nsfw">Show Adult/NSFW</label>
-                    <div class="tooltip">
-                        <svg class="icon">
-                            <use href="/icons.svg#info"></use>
-                        </svg>
-                        <div class="tooltip-text">
-                            <p>- NSFW posters will be blured when off</p>
-                            <p>- If you find any wrong or missing poster please let me know at Discord</p>
-                        </div>
-                    </div>
-                    <input class="switch" type="checkbox" id="nsfw" />
-                </div>
-                <div class="config-item">
-                    <label for="info">Show stream detail</label>
-                    <div class="tooltip">
-                        <svg class="icon">
-                            <use href="/icons.svg#info"></use>
-                        </svg>
-                        <div class="tooltip-text">
-                            <p />- e.g. 1 hours 1 minutes 0.8GB 720p
-                            <p />- Slower result when enabled
-                        </div>
-                    </div>
-                    <input class="switch" type="checkbox" id="info" />
-                </div>
-                <div class="config-item">
-                    <label>Use custom poster with ratings</label>
-                </div>
-                <div class="radio-group">
-                    <label class="radio-card">
-                        <input class="radio" type="radio" name="poster" id="rpdb" value="rpdb" />
-                        <span class="card-content">
-                            Rating Poster
-                            <br>RPDB
-                        </span>
-                    </label>
-                    <label class="radio-card">
-                        <input class="radio" type="radio" name="poster" id="erdb" value="erdb" />
-                        <span class="card-content">Easy Ratings
-                            <br>ERDB
-                        </span>
-                    </label>
-                    <label class="radio-card">
-                        <input class="radio" type="radio" name="poster" id="xrdb" value="xrdb" />
-                        <span class="card-content">Extended Rating
-                            <br>XRDB
-                        </span>
-                    </label>
-                </div>
-            </section>
-            <section id="secret" class="configure">
-                <h3 class="configure-type">
-                    <a href="https://torbox.app" class="torbox" target="_blank" rel="noopener noreferrer">TorBox<img
-                            src="/img/torbox.png" class="logo" alt="torbox logo">
-                    </a>
-                    <span class="tooltip">
-                        <svg class="icon">
-                            <use href="/icons.svg#info"></use>
-                        </svg>
-                        <div class="tooltip-text">
-                            <p>- Use for DDL streams from mkvdrama</b></p>
-                            <p>- Cached: [TB+]</b></p>
-                            <p>- Not cached: [TB]</b></p>
-                        </div>
-                    </span>
-                    <span>
-                        Sign up with <a
-                            href="https://torbox.app/subscription?referral=88aeac93-aeaa-4142-ab9d-93cf2827c355"
-                            target="_blank" rel="noopener noreferrer">my referal</a>
-                    </span>
-                </h3>
-                <div class="config-item">
-                    <label for="tbKey">API Key</label>
-                    <span class="input-sensitive">
-                        <input name="tbKey" placeholder="Paste your TorBox API Key" id="tbKey" type="password">
-                        <button type="button" name="tbKey" class="hide-show-btn">Show</button>
-                    </span>
-                </div>
-                <h3 class="configure-type">Mediaflow Proxy
-                    <span class="tooltip">
-                        <svg class="icon">
-                            <use href="/icons.svg#info"></use>
-                        </svg>
-                        <div class="tooltip-text">
-                            <p>- Use for DDL streams of Send.now from mkvdrama</p>
-                        </div>
-                    </span>
-                </h3>
-                <div class="config-item">
-                    <label for="mfpUrl">URL</label>
-                    <span class="input-text">
-                        <input placeholder="Mediaflow Proxy URL" id="mfpUrl" type="text">
-                    </span>
-                    </input>
-                </div>
-                <div class="config-item">
-                    <label for="mfpPass">Password</label>
-                    <span class="input-sensitive">
-                        <input name="mfpPass" placeholder="Mediaflow Proxy Password" id="mfpPass" type="password">
-                        <button type="button" name="mfpPass" class="hide-show-btn">Show</button>
-                    </span>
-                </div>
-            </section>
-        </form>
 
-        <!-- Install -->
-        <div id="install">
-            <div class="grid-btn">
-                <a data-umami-event="installApp" id="installApp" target="_blank" rel="noopener noreferrer"
-                    class="btn btn-primary">Install Stremio
-                    <svg class="icon">
-                        <use href="/icons.svg#external"></use>
-                    </svg>
-                </a>
-                <a data-umami-event="installWeb" id="installWeb" target="_blank" rel="noopener noreferrer"
-                    class="btn btn-secondary">Install Web
-                    <svg class="icon">
-                        <use href="/icons.svg#external"></use>
-                    </svg>
-                </a>
-            </div>
-            <div class="manifest-container">
-                <code class="manifest-url" id="manifestUrl"></code>
-                <button data-umami-event="copyManifestUrl" onclick="copyUrl()" class="copy-btn">Copy</button>
-            </div>
-            <p>Keep this link secure, it can be used to get your credentials</p>
+                    <div class="provider-stack">
+                        <div class="provider-block">
+                            <div class="config-item">
+                                <label for="catalog.kisskh" class="row-label">
+                                    <span class="prov-name">KissKH</span>
+                                    <span class="lang-tag">Multi</span>
+                                </label>
+                                <input type="checkbox" class="switch" id="catalog.kisskh" />
+                            </div>
+                            <select id="kisskh-catalog" name="kisskhCatalog[]" multiple placeholder="Select KissKH catalogs…" autocomplete="off">
+                                <option value="kisskh.movie.Korean">Korean movie</option>
+                                <option value="kisskh.series.Korean">Korean series</option>
+                                <option value="kisskh.movie.Chinese">Chinese movie</option>
+                                <option value="kisskh.series.Chinese">Chinese series</option>
+                                <option value="kisskh.movie.US">US movie</option>
+                                <option value="kisskh.series.US">US series</option>
+                                <option value="kisskh.movie.Thai">Thai movie</option>
+                                <option value="kisskh.series.Thai">Thai series</option>
+                                <option value="kisskh.movie.Philippine">Philippine movie</option>
+                                <option value="kisskh.series.Philippine">Philippine series</option>
+                                <option value="kisskh.movie.Japanese">Japanese movie</option>
+                                <option value="kisskh.series.Japanese">Japanese series</option>
+                                <option value="kisskh.movie.Hongkong">Hongkong movie</option>
+                                <option value="kisskh.series.Hongkong">Hongkong series</option>
+                                <option value="kisskh.movie.Taiwanese">Taiwanese movie</option>
+                                <option value="kisskh.series.Taiwanese">Taiwanese series</option>
+                            </select>
+                        </div>
+
+                        <div class="provider-block">
+                            <div class="config-item">
+                                <label for="catalog.kissbae" class="row-label">
+                                    <span class="prov-name">KissBae</span>
+                                    <span class="lang-tag new">New</span>
+                                    <span class="lang-tag">Multi</span>
+                                </label>
+                                <input class="switch" type="checkbox" id="catalog.kissbae" />
+                            </div>
+                            <select id="kissbae-catalog" name="kissbaeCatalog[]" multiple placeholder="Select KissBae catalogs…" autocomplete="off">
+                                <option value="kissbae.series.Korean">Korean series</option>
+                                <option value="kissbae.series.Chinese">Chinese series</option>
+                                <option value="kissbae.series.Japanese">Japanese series</option>
+                                <option value="kissbae.series.Thai">Thai series</option>
+                                <option value="kissbae.movie.Movie">Asian movies</option>
+                            </select>
+                        </div>
+
+                        <div class="provider-block">
+                            <div class="config-item">
+                                <label for="catalog.asiantv" class="row-label">
+                                    <span class="prov-name">AsianTV</span>
+                                    <span class="lang-tag new">New</span>
+                                    <span class="lang-tag">EN</span>
+                                </label>
+                                <input class="switch" type="checkbox" id="catalog.asiantv" />
+                            </div>
+                            <select id="asiantv-catalog" name="asiantvCatalog[]" multiple placeholder="Select AsianTV catalogs…" autocomplete="off">
+                                <option value="asiantv.series.Korean">Korean series</option>
+                                <option value="asiantv.series.Chinese">Chinese series</option>
+                                <option value="asiantv.series.Japanese">Japanese series</option>
+                                <option value="asiantv.series.Thai">Thai series</option>
+                                <option value="asiantv.movie.Movie">Asian movies</option>
+                            </select>
+                        </div>
+
+                        <div class="provider-block">
+                            <div class="config-item">
+                                <label for="catalog.onetouchtv" class="row-label">
+                                    <span class="prov-name">OneTouchTV</span>
+                                    <span class="lang-tag">Multi</span>
+                                </label>
+                                <input class="switch" type="checkbox" id="catalog.onetouchtv" />
+                            </div>
+                            <select id="onetouchtv-catalog" name="onetouchtvCatalog[]" multiple placeholder="Select OneTouchTV catalogs…" autocomplete="off">
+                                <option value="onetouchtv.series.Popular">Popular series</option>
+                                <option value="onetouchtv.series.Korean">Korean series</option>
+                                <option value="onetouchtv.series.Chinese">Chinese series</option>
+                                <option value="onetouchtv.series.Thai">Thai series</option>
+                            </select>
+                        </div>
+
+                        <div class="provider-block">
+                            <div class="config-item">
+                                <label for="catalog.idrama" class="row-label">
+                                    <span class="prov-name">iDrama</span>
+                                    <span class="lang-tag">Khmer</span>
+                                </label>
+                                <input class="switch" type="checkbox" id="catalog.idrama" />
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Streams & Subtitles -->
+                <section class="card">
+                    <div class="card-head">
+                        <div>
+                            <h2 class="card-title">Stream &amp; Subtitle Providers</h2>
+                            <p class="card-desc">Enable sources to scrape when playing a title.</p>
+                        </div>
+                    </div>
+
+                    <div class="stream-grid">
+                        <div class="config-item tile">
+                            <label for="stream.kisskh" class="row-label">
+                                <span class="prov-name">KissKH</span>
+                                <span class="lang-tag">Multi</span>
+                            </label>
+                            <input class="switch" type="checkbox" id="stream.kisskh" />
+                        </div>
+                        <div class="config-item tile">
+                            <label for="stream.kissbae" class="row-label">
+                                <span class="prov-name">KissBae</span>
+                                <span class="lang-tag new">New</span>
+                            </label>
+                            <input class="switch" type="checkbox" id="stream.kissbae" />
+                        </div>
+                        <div class="config-item tile">
+                            <label for="stream.asiantv" class="row-label">
+                                <span class="prov-name">AsianTV</span>
+                                <span class="lang-tag new">New</span>
+                            </label>
+                            <input class="switch" type="checkbox" id="stream.asiantv" />
+                        </div>
+                        <div class="config-item tile">
+                            <label for="stream.onetouchtv" class="row-label">
+                                <span class="prov-name">OneTouchTV</span>
+                                <span class="lang-tag">Multi</span>
+                            </label>
+                            <input class="switch" type="checkbox" id="stream.onetouchtv" />
+                        </div>
+                        <div class="config-item tile">
+                            <label for="stream.dramanice" class="row-label">
+                                <span class="prov-name">DramaNice</span>
+                                <span class="lang-tag">EN</span>
+                            </label>
+                            <input class="switch" type="checkbox" id="stream.dramanice" />
+                        </div>
+                        <div class="config-item tile">
+                            <label for="stream.mkvdrama" class="row-label">
+                                <span class="prov-name">MKVDrama</span>
+                                <span class="lang-tag">DDL</span>
+                            </label>
+                            <input class="switch" type="checkbox" id="stream.mkvdrama" />
+                        </div>
+                        <div class="config-item tile">
+                            <label for="stream.idrama" class="row-label">
+                                <span class="prov-name">iDrama</span>
+                                <span class="lang-tag">KH</span>
+                            </label>
+                            <input class="switch" type="checkbox" id="stream.idrama" />
+                        </div>
+                        <div class="config-item tile">
+                            <label for="stream.kkphim" class="row-label">
+                                <span class="prov-name">KKPhim</span>
+                                <span class="lang-tag">VN</span>
+                            </label>
+                            <input class="switch" type="checkbox" id="stream.kkphim" />
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Metadata, Display & Posters -->
+                <section class="card">
+                    <div class="card-head">
+                        <div>
+                            <h2 class="card-title">Metadata &amp; Display</h2>
+                            <p class="card-desc">Fine-tune metadata resolution, stream probing, and poster ratings.</p>
+                        </div>
+                    </div>
+
+                    <div class="toggle-list">
+                        <div class="config-item">
+                            <div class="label-col">
+                                <label for="meta" class="prov-name">Force YaStream metadata</label>
+                                <span class="hint">OFF (recommended): uses AIOMetadata/IMDb when available, falls back to YaStream automatically.</span>
+                            </div>
+                            <input class="switch" type="checkbox" id="meta" />
+                        </div>
+                        <div class="config-item">
+                            <div class="label-col">
+                                <label for="info" class="prov-name">Show stream detail (ffprobe)</label>
+                                <span class="hint">Displays resolution, size &amp; duration (adds slight delay on uncached streams).</span>
+                            </div>
+                            <input class="switch" type="checkbox" id="info" />
+                        </div>
+                        <div class="config-item">
+                            <div class="label-col">
+                                <label for="nsfw" class="prov-name">Show Adult / NSFW posters</label>
+                                <span class="hint">NSFW thumbnails are blurred when turned off.</span>
+                            </div>
+                            <input class="switch" type="checkbox" id="nsfw" />
+                        </div>
+                    </div>
+
+                    <div class="poster-block">
+                        <div class="sub-label">Rating Poster Provider</div>
+                        <div class="radio-group">
+                            <label class="radio-card">
+                                <input class="radio" type="radio" name="poster" id="rpdb" value="rpdb" />
+                                <span class="card-content">
+                                    <strong>RPDB</strong>
+                                    <small>Rating Poster</small>
+                                </span>
+                            </label>
+                            <label class="radio-card">
+                                <input class="radio" type="radio" name="poster" id="erdb" value="erdb" />
+                                <span class="card-content">
+                                    <strong>ERDB</strong>
+                                    <small>Easy Ratings</small>
+                                </span>
+                            </label>
+                            <label class="radio-card">
+                                <input class="radio" type="radio" name="poster" id="xrdb" value="xrdb" />
+                                <span class="card-content">
+                                    <strong>XRDB</strong>
+                                    <small>Extended Rating</small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. Debrid & Proxy -->
+                <section id="secret" class="card">
+                    <div class="card-head">
+                        <div>
+                            <h2 class="card-title">Debrid &amp; Proxy</h2>
+                            <p class="card-desc">Optional TorBox &amp; MediaFlow Proxy credentials (encoded into your manifest URL).</p>
+                        </div>
+                    </div>
+
+                    <div class="fields">
+                        <div class="field-group">
+                            <label for="tbKey" class="field-label">
+                                <img src="/img/torbox.png" class="inline-logo" alt="">
+                                TorBox API Key
+                            </label>
+                            <div class="input-sensitive">
+                                <input name="tbKey" placeholder="Paste your TorBox API Key (optional)" id="tbKey" type="password">
+                                <button type="button" name="tbKey" class="hide-show-btn">Show</button>
+                            </div>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="mfpUrl" class="field-label">MediaFlow Proxy URL</label>
+                            <div class="input-text">
+                                <input placeholder="https://mediaflow-proxy.example.com" id="mfpUrl" type="text">
+                            </div>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="mfpPass" class="field-label">MediaFlow Proxy Password</label>
+                            <div class="input-sensitive">
+                                <input name="mfpPass" placeholder="MediaFlow Proxy API Password" id="mfpPass" type="password">
+                                <button type="button" name="mfpPass" class="hide-show-btn">Show</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </form>
+
+            <!-- Right sticky Install panel -->
+            <aside class="install-col">
+                <div id="install" class="card install-card">
+                    <div class="card-head">
+                        <div>
+                            <h2 class="card-title">Install Addon</h2>
+                            <p class="card-desc">Updates live as you toggle providers above.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid-btn">
+                        <a id="installApp" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                            Install in Stremio
+                            <svg class="icon"><use href="/icons.svg#external"></use></svg>
+                        </a>
+                        <a id="installWeb" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+                            Install in Stremio Web
+                            <svg class="icon"><use href="/icons.svg#external"></use></svg>
+                        </a>
+                    </div>
+
+                    <div class="manifest-wrap">
+                        <div class="sub-label">Manifest URL (for AIOStreams / Stremio)</div>
+                        <div class="manifest-container">
+                            <code class="manifest-url" id="manifestUrl"></code>
+                        </div>
+                        <button type="button" onclick="copyUrl()" class="copy-btn">Copy Manifest URL</button>
+                    </div>
+
+                    <p class="security-note">
+                        Keep this URL private if you entered TorBox or MediaFlow credentials.
+                    </p>
+                </div>
+
+                <div class="card info-card">
+                    <div class="sub-label">Built-In Enhancements</div>
+                    <ul class="feat-list">
+                        <li>KissKH direct-first across 5 live mirrors with dynamic 403 TRAWL fallback</li>
+                        <li>AIOMetadata-first IDs with automatic YaStream meta fallback</li>
+                        <li>AIOStreams-style stream formatting &amp; ExoPlayer-first sorting</li>
+                        <li>MediaFlow <code>h_*</code> header proxying &amp; native ARM64 runtime</li>
+                    </ul>
+                </div>
+            </aside>
         </div>
 
-        <!-- Ko-fi -->
-        <div id="ko-fi" style="margin-top: 1rem;">
-            <script type='text/javascript' src='https://storage.ko-fi.com/cdn/widget/Widget_2.js'></script>
-            <script
-                type='text/javascript'>kofiwidget2.init('Support me on Ko-fi :>', '#72a4f2', 'U7U01U3J0Z'); kofiwidget2.draw();</script>
-        </div>
-
-        <!-- Footer -->
-        <footer style="margin-top: 1rem">
-            <!-- Links -->
-            <div id="links">
-                <div class="link-group">
-                    <a target="_blank" rel="noopener noreferrer" href="https://stremio-addons.net/addons/yastream">
-                        <img src="/img/stremio-addon.ico" class="logo" alt="stremio-addon logo">
-                    </a>
-                    <a target="_blank" rel="noopener noreferrer" href="https://github.com/hoangtamthai/yastream">
-                        <svg class="logo">
-                            <use href="/icons.svg#github"></use>
-                        </svg>
-                    </a>
-                    <a href="https://www.reddit.com/r/StremioAddons/comments/1r36zji/yastream_yet_another_stream_supported_dramas_and/?utm_source=share&utm_medium=web3x&utm_name=web3xcss&utm_term=1&utm_content=share_button"
-                        target="_blank" rel="noopener noreferrer">
-                        <svg class="logo">
-                            <use href="/icons.svg#reddit"></use>
-                        </svg>
-                    </a>
-                    <a href="https://discord.gg/fnXwYn7wBf" target="_blank" rel="noopener noreferrer">
-                        <svg class="logo">
-                            <use href="/icons.svg#discord2"></use>
-                        </svg>
-                    </a>
-                    <a target="_blank" rel="noopener noreferrer"
-                        href="https://uptime-fs.tamthai.de/status/yastream">Status
-                    </a>
-                    <a target="_blank" rel="noopener noreferrer" href="{{UMAMI_URL}}/share/{{UMAMI_SHARE_ID}}">
-                        <span class="online-dot"></span><span id="active">Online</span>
-                    </a>
-                </div>
-            </div>
-            <!-- Year. Name -->
-            <p class="margin-top: 1rem; ">2026. By <a href=" https://www.tamthai.de">Tam Thai</a></p>
+        <footer class="footer">
+            <span>YaStream Custom Self-Hosted Edition</span>
+            <span class="sep">·</span>
+            <a href="https://github.com/andreeesee/yastream" target="_blank" rel="noopener noreferrer">Fork Repo</a>
+            <span class="sep">·</span>
+            <a href="https://github.com/hoangtamthai/yastream" target="_blank" rel="noopener noreferrer">Upstream by Tam Thai</a>
         </footer>
+    </div>
 
-        <!-- Changelog -->
-        <div id="changelogModal" class="modal">
-            <div class="modal-content">
-                <div style="display: flex;justify-content: space-between;">
-                    <span style="width: 2rem;"></span>
-                    <h2 style="text-align: center;">Changelog</h2>
-                    <span class="close-modal">&times;</span>
-                </div>
-                <div class="changelog">
-                    {{CHANGELOG}}
-                </div>
+    <!-- Changelog Modal -->
+    <div id="changelogModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Changelog</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <div class="changelog">
+                {{CHANGELOG}}
             </div>
         </div>
     </div>
 
     <span style="display: none;" id="defaultConfig">{{DEFAULT_CONFIG}}</span>
     <script src="/js/landing.js"></script>
-    <script src="/js/online.js"></script>
     <script>
-        getOnlineUser("{{UMAMI_URL}}", "{{UMAMI_SHARE_ID}}");
+        (function () {
+            const btn = document.getElementById("themeToggle");
+            const saved = localStorage.getItem("ys_theme");
+            if (saved === "light") document.documentElement.classList.add("light");
+            function sync() {
+                btn.textContent = document.documentElement.classList.contains("light") ? "🌙" : "☀️";
+            }
+            sync();
+            btn.addEventListener("click", () => {
+                const isLight = document.documentElement.classList.toggle("light");
+                localStorage.setItem("ys_theme", isLight ? "light" : "dark");
+                sync();
+            });
+        })();
     </script>
 </body>
 

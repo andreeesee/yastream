@@ -240,8 +240,9 @@ document.addEventListener("DOMContentLoaded", () => {
         // checked type
         case "nsfw":
         case "info":
+        case "meta":
           const checkInput = document.getElementById(key);
-          checkInput.checked = config[key];
+          if (checkInput) checkInput.checked = config[key];
           break;
         // multi select
         case "catalogs":
@@ -262,8 +263,6 @@ document.addEventListener("DOMContentLoaded", () => {
             const input = document.getElementById(inputId);
             if (input) {
               input.checked = true;
-            } else {
-              input.checked = false;
             }
           });
           break;
