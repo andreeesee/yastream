@@ -230,6 +230,7 @@ export const decodeConfig = (configBase64: string): UserConfig => {
     // TODO clean up when migrate all user
     config.catalog = config.catalog.map((id) => id.toLowerCase() as Provider);
     config.stream = config.stream.map((id) => id.toLowerCase() as Provider);
+    if (typeof config.meta !== "boolean") config.meta = defaultConfig.meta;
     return config;
   } catch (error) {
     logger.error(`Fail parse config | ${error}`);

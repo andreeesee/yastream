@@ -18,6 +18,7 @@ export interface UserConfig {
   stream: Provider[];
   nsfw: boolean;
   info: boolean;
+  meta: boolean;
   poster: "rpdb" | "erdb" | "xrdb";
   // Secret
   tbKey: string;
@@ -34,6 +35,8 @@ export enum Prefix {
   TVDB = "tvdb",
   IDRAMA = "idrama",
   KISSKH = "kisskh",
+  KISSBAE = "kissbae",
+  ASIANTV = "asiantv",
   ONETOUCHTV = "onetouchtv",
   MKVDRAMA = "mkvdrama",
   DRAMANICE = "dramanice",
@@ -46,6 +49,14 @@ export const defaultCatalogs = [
   `${Prefix.KISSKH}.series.Korean`,
   `${Prefix.KISSKH}.series.Search`,
   `${Prefix.KISSKH}.movie.Search`,
+
+  `${Prefix.KISSBAE}.series.Korean`,
+  `${Prefix.KISSBAE}.series.Search`,
+  `${Prefix.KISSBAE}.movie.Search`,
+
+  `${Prefix.ASIANTV}.series.Korean`,
+  `${Prefix.ASIANTV}.series.Search`,
+  `${Prefix.ASIANTV}.movie.Search`,
 
   `${Prefix.ONETOUCHTV}.series.Korean`,
   `${Prefix.ONETOUCHTV}.series.Search`,
@@ -70,6 +81,7 @@ export const defaultConfig: UserConfig = {
   catalogs: defaultCatalogs,
   nsfw: false,
   info: false,
+  meta: false,
   poster: "rpdb",
   tbKey: "",
   mfpUrl: "",
@@ -78,8 +90,20 @@ export const defaultConfig: UserConfig = {
   ip: "",
 };
 
+export function getMetaId(
+  config: UserConfig,
+  providerId: string,
+  imdbId?: string | null,
+) {
+  // When config.meta is false (default), prefer IMDb ID so AIOMetadata handles metadata,
+  // and automatically fall back to providerId (handled by YaStream) if no IMDb ID exists.
+  return config.meta || !imdbId ? providerId : imdbId;
+}
+
 const providerShortName: Record<string, string> = {
   [Prefix.KISSKH]: "KKH",
+  [Prefix.KISSBAE]: "KissBae",
+  [Prefix.ASIANTV]: "AsianTV",
   [Prefix.ONETOUCHTV]: "OTTV",
   [Prefix.IDRAMA]: "iDrama",
   [Prefix.MKVDRAMA]: "MKV",
@@ -134,6 +158,8 @@ const baseManifest: Manifest = {
     Prefix.TVDB,
     Prefix.IDRAMA,
     Prefix.KISSKH,
+    Prefix.KISSBAE,
+    Prefix.ASIANTV,
     Prefix.ONETOUCHTV,
     Prefix.DRAMANICE,
     // Prefix.MKVDRAMA,
@@ -166,8 +192,10 @@ export function buildManifest(config?: UserConfig) {
       idPrefixes: [
         Prefix.IDRAMA,
         Prefix.KISSKH,
+        Prefix.KISSBAE,
+        Prefix.ASIANTV,
         Prefix.ONETOUCHTV,
-    Prefix.DRAMANICE,
+        Prefix.DRAMANICE,
         // Prefix.MKVDRAMA,
       ],
     };

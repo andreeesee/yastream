@@ -109,6 +109,30 @@
                 </select> -->
                 <!-- Catalog iDrama -->
                 <div class="config-item">
+                    <label for="catalog.kissbae">kissbae | Multiple languages</label>
+                    <input class="switch" type="checkbox" id="catalog.kissbae" />
+                </div>
+                <select id="kissbae-catalog" name="kissbaeCatalog[]" multiple placeholder="Select a catalog"
+                    autocomplete="off">
+                    <option value="kissbae.series.Korean">Korean series</option>
+                    <option value="kissbae.series.Chinese">Chinese series</option>
+                    <option value="kissbae.series.Japanese">Japanese series</option>
+                    <option value="kissbae.series.Thai">Thai series</option>
+                    <option value="kissbae.movie.Movie">Asian movies</option>
+                </select>
+                <div class="config-item">
+                    <label for="catalog.asiantv">asiantv | English</label>
+                    <input class="switch" type="checkbox" id="catalog.asiantv" />
+                </div>
+                <select id="asiantv-catalog" name="asiantvCatalog[]" multiple placeholder="Select a catalog"
+                    autocomplete="off">
+                    <option value="asiantv.series.Korean">Korean series</option>
+                    <option value="asiantv.series.Chinese">Chinese series</option>
+                    <option value="asiantv.series.Japanese">Japanese series</option>
+                    <option value="asiantv.series.Thai">Thai series</option>
+                    <option value="asiantv.movie.Movie">Asian movies</option>
+                </select>
+                <div class="config-item">
                     <label for="catalog.idrama">idrama | Khmer </label>
                     <input class="switch" type="checkbox" id="catalog.idrama" />
                 </div>
@@ -117,6 +141,14 @@
                 <div class="config-item">
                     <label for="stream.kisskh">kisskh | Multiple languages</label>
                     <input class="switch" type="checkbox" id="stream.kisskh" />
+                </div>
+                <div class="config-item">
+                    <label for="stream.kissbae">kissbae | Multiple languages</label>
+                    <input class="switch" type="checkbox" id="stream.kissbae" />
+                </div>
+                <div class="config-item">
+                    <label for="stream.asiantv">asiantv | English</label>
+                    <input class="switch" type="checkbox" id="stream.asiantv" />
                 </div>
                 <div class="config-item">
                     <label for="stream.onetouchtv">onetouchtv | Multiple languages</label>
@@ -159,20 +191,20 @@
                     </div>
                     <input class="switch" type="checkbox" id="stream.kkphim" />
                 </div>
+                <h3 class="configure-type">Filter and display</h3>
                 <div class="config-item">
-                    <label for="stream.ophim">ophim&nbsp; | Vietnamese</label>
+                    <label for="meta">Force YaStream metadata</label>
                     <div class="tooltip">
                         <svg class="icon">
                             <use href="/icons.svg#info"></use>
                         </svg>
                         <div class="tooltip-text">
-                            <p>- Sometimes has AD</p>
-                            <p>- Requires VPN/Mediaflow-proxy from Vietnam</p>
+                            <p>- OFF (recommended): Uses AIOMetadata/IMDb when available, falls back to YaStream automatically when missing</p>
+                            <p>- ON: Always uses YaStream's own metadata</p>
                         </div>
                     </div>
-                    <input class="switch" type="checkbox" id="stream.ophim" />
+                    <input class="switch" type="checkbox" id="meta" />
                 </div>
-                <h3 class="configure-type">Filter and display</h3>
                 <div class="config-item">
                     <label for="nsfw">Show Adult/NSFW</label>
                     <div class="tooltip">

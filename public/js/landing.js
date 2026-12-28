@@ -94,6 +94,8 @@ function newTomSelect(selector) {
   });
 }
 const kisskhSelect = newTomSelect("#kisskh-catalog");
+const kissbaeSelect = newTomSelect("#kissbae-catalog");
+const asiantvSelect = newTomSelect("#asiantv-catalog");
 const onetouchtvSelect = newTomSelect("#onetouchtv-catalog");
 // const mkvdramaSelect = newTomSelect("#mkvdrama-catalog");
 
@@ -101,6 +103,10 @@ function getTomSelect(catalog) {
   switch (catalog) {
     case "kisskh":
       return kisskhSelect;
+    case "kissbae":
+      return kissbaeSelect;
+    case "asiantv":
+      return asiantvSelect;
     case "onetouchtv":
       return onetouchtvSelect;
     // case "mkvdrama":
@@ -111,6 +117,8 @@ function getTomSelect(catalog) {
 }
 const catalogs = [
   "kisskh",
+  "kissbae",
+  "asiantv",
   "onetouchtv",
   //"mkvdrama",
 ];
@@ -131,6 +139,10 @@ function updateCatalogs() {
 const hiddenCatalogs = [
   "kisskh.series.Search",
   "kisskh.movie.Search",
+  "kissbae.series.Search",
+  "kissbae.movie.Search",
+  "asiantv.series.Search",
+  "asiantv.movie.Search",
   "onetouchtv.series.Search",
   // "mkvdrama.series.Search",
   "idrama.series.iDrama",

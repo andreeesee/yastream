@@ -13,9 +13,10 @@ import { ContentDetail } from "./meta.js";
 
 export enum Provider {
   KISSKH = "kisskh",
+  KISSBAE = "kissbae",
+  ASIANTV = "asiantv",
   IDRAMA = "idrama",
   KKPHIM = "kkphim",
-  OPHIM = "ophim",
   ONETOUCHTV = "onetouchtv",
   MKVDRAMA = "mkvdrama",
   DRAMANICE = "dramanice",
@@ -66,7 +67,22 @@ export abstract class BaseProvider {
     config: UserConfig,
   ): Promise<Stream[]>;
 
-  abstract getSubtitles(content: ContentDetail): Promise<Subtitle[]>;
+  async getSubtitles(_content: ContentDetail): Promise<Subtitle[]> {
+    return [];
+  }
+
+  public imageUrl(path: string): string {
+    if (!path) return "";
+    try {
+      const parsed = new URL(path, this.baseUrl);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return "";
+      }
+      return parsed.toString();
+    } catch {
+      return "";
+    }
+  }
 
   /**
    * @param pageSize total items get from all urls called

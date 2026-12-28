@@ -97,24 +97,40 @@ export function parseOrigin(url: string) {
   return hostname;
 }
 
+export function safeParseYear(
+  value: number | string | undefined | null,
+  fallbackYear = new Date().getUTCFullYear(),
+): number {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 1900 && value <= 2100) {
+    return Math.trunc(value);
+  }
+  if (typeof value === "string") {
+    const match = /\b(19\d{2}|20\d{2}|2100)\b/.exec(value);
+    if (match?.[1]) return Number.parseInt(match[1], 10);
+  }
+  return fallbackYear;
+}
+
 const PROVIDER_LABELS: Record<string, string> = {
   kisskh: "KissKH",
+  kissbae: "KissBae",
+  asiantv: "AsianTV",
   onetouchtv: "OneTouchTV",
   dramanice: "DramaNice",
   mkvdrama: "MKVDrama",
   idrama: "iDrama",
   kkphim: "KKPhim",
-  ophim: "OPhim",
 };
 
 const PROVIDER_PRIORITY: Record<string, number> = {
   onetouchtv: 2,
   dramanice: 3,
   kisskh: 4,
-  idrama: 5,
-  mkvdrama: 6,
-  kkphim: 7,
-  ophim: 8,
+  kissbae: 5,
+  asiantv: 6,
+  idrama: 7,
+  mkvdrama: 8,
+  kkphim: 9,
 };
 
 export interface StreamFormatContext {

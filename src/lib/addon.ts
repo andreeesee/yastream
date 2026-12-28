@@ -18,14 +18,15 @@ import {
 import { EProviderContent } from "../db/schema/provider_content.js";
 import { registerMkvdramaJobRunner, startCronJob } from "../service/job/job.js";
 import ProviderService from "../service/provider/provider-service.js";
+import { AsiantvScraper } from "../source/asiantv.js";
 import { DramaniceScraper } from "../source/dramanice.js";
 import { IDramaScraper } from "../source/idrama.js";
+import { KissbaeScraper } from "../source/kissbae.js";
 import { KissKHScraperr } from "../source/kisskh.js";
 import { KkphimScraper } from "../source/kkphim.js";
 import { ContentDetail } from "../source/meta.js";
 import { MkvdramaScraper } from "../source/mkvdrama.js";
 import { OnetouchtvScrapper } from "../source/onetouchtv.js";
-import { OphimScraper } from "../source/ophim.js";
 import { BaseProvider, Provider } from "../source/provider.js";
 import { tmdb } from "../source/tmdb.js";
 import { tvdb } from "../source/tvdb.js";
@@ -41,9 +42,10 @@ import { Logger } from "../utils/logger.js";
 import { defaultConfig, Prefix, UserConfig } from "./manifest.js";
 
 const kisskh = new KissKHScraperr(Provider.KISSKH);
+const kissbae = new KissbaeScraper(Provider.KISSBAE);
+const asiantv = new AsiantvScraper(Provider.ASIANTV);
 const idrama = new IDramaScraper(Provider.IDRAMA);
 const kkphim = new KkphimScraper(Provider.KKPHIM);
-const ophim = new OphimScraper(Provider.OPHIM);
 const onetouchtv = new OnetouchtvScrapper(Provider.ONETOUCHTV);
 const mkvdrama = new MkvdramaScraper(Provider.MKVDRAMA);
 const dramanice = new DramaniceScraper(Provider.DRAMANICE);
@@ -51,11 +53,12 @@ registerMkvdramaJobRunner(mkvdrama);
 startCronJob();
 const providers: BaseProvider[] = [
   kisskh,
+  kissbae,
+  asiantv,
   onetouchtv,
   dramanice,
   idrama,
   kkphim,
-  ophim,
   mkvdrama,
 ];
 const providersMap = new Map<Provider, BaseProvider>();
@@ -267,6 +270,104 @@ async function getContent(
         logger.error(`Not found kisskh ${kisskhId}`);
         return null;
       }
+      content.season = season ? parseInt(season) : 1;
+      content.episode = episode ? parseInt(episode) : 1;
+      return content;
+    }
+    case args.id.startsWith(Prefix.KISSBAE): {
+      const [prefix, kissbaeId, season, episode] = args.id.split(":");
+      if (!kissbaeId) return null;
+      const contentKey = `content:kissbae:${kissbaeId}`;
+      const contentType = args.type === "series" ? "series" : "movie";
+      const cacheContent = cache.get(contentKey);
+      let content: ContentDetail | null = cacheContent;
+      if (!content) {
+        const dbContent = await ProviderService.getDbContent(
+          contentType,
+          { kissbaeId },
+          parseInt(season ?? "1"),
+        );
+        if (dbContent) content = dbContent;
+      }
+      if (!content) {
+        const providerContent = await getProviderContentById(`${prefix}:${kissbaeId}`);
+        if (providerContent) {
+          content = {
+            id: kissbaeId,
+            kissbaeId,
+            type: args.type,
+            title: providerContent.title,
+            year: providerContent.year,
+            season: season ? parseInt(season) : 1,
+            episode: episode ? parseInt(episode) : 1,
+          };
+        } else {
+          const detail = await kissbae.getDetail(kissbaeId, false);
+          if (detail) {
+            const extracted = extractTitle(detail.title);
+            content = {
+              id: kissbaeId,
+              kissbaeId,
+              type: args.type,
+              title: extracted.title || detail.title,
+              year: extracted.year || safeYear(detail.year ? String(detail.year) : undefined),
+              season: season ? parseInt(season) : 1,
+              episode: episode ? parseInt(episode) : 1,
+            };
+          }
+        }
+        if (content) cache.set(contentKey, content, TTL_MS.content);
+      }
+      if (!content) return null;
+      content.season = season ? parseInt(season) : 1;
+      content.episode = episode ? parseInt(episode) : 1;
+      return content;
+    }
+    case args.id.startsWith(Prefix.ASIANTV): {
+      const [prefix, asiantvId, season, episode] = args.id.split(":");
+      if (!asiantvId) return null;
+      const contentKey = `content:asiantv:${asiantvId}`;
+      const contentType = args.type === "series" ? "series" : "movie";
+      const cacheContent = cache.get(contentKey);
+      let content: ContentDetail | null = cacheContent;
+      if (!content) {
+        const dbContent = await ProviderService.getDbContent(
+          contentType,
+          { asiantvId },
+          parseInt(season ?? "1"),
+        );
+        if (dbContent) content = dbContent;
+      }
+      if (!content) {
+        const providerContent = await getProviderContentById(`${prefix}:${asiantvId}`);
+        if (providerContent) {
+          content = {
+            id: asiantvId,
+            asiantvId,
+            type: args.type,
+            title: providerContent.title,
+            year: providerContent.year,
+            season: season ? parseInt(season) : 1,
+            episode: episode ? parseInt(episode) : 1,
+          };
+        } else {
+          const detail = await asiantv.getDetail(asiantvId);
+          if (detail) {
+            const extracted = extractTitle(detail.title);
+            content = {
+              id: asiantvId,
+              asiantvId,
+              type: args.type,
+              title: extracted.title || detail.title,
+              year: extracted.year || safeYear(detail.year ? String(detail.year) : undefined),
+              season: season ? parseInt(season) : 1,
+              episode: episode ? parseInt(episode) : 1,
+            };
+          }
+        }
+        if (content) cache.set(contentKey, content, TTL_MS.content);
+      }
+      if (!content) return null;
       content.season = season ? parseInt(season) : 1;
       content.episode = episode ? parseInt(episode) : 1;
       return content;

@@ -19,7 +19,7 @@ import { EContent } from "../db/schema/content.js";
 import { EProviderContentInsert } from "../db/schema/provider_content.js";
 import { StreamInsert } from "../db/schema/stream.js";
 import { SubtitleInsert } from "../db/schema/subtitle.js";
-import { Prefix, UserConfig } from "../lib/manifest.js";
+import { getMetaId, Prefix, UserConfig } from "../lib/manifest.js";
 import ProviderService from "../service/provider/provider-service.js";
 import StreamService from "../service/resource/stream-service.js";
 import SubtitleService from "../service/resource/subtitle-service.js";
@@ -292,7 +292,7 @@ export class OnetouchtvScrapper extends BaseProvider {
             if (tmdbDetail.imdbId) {
               posterParam.prefix = Prefix.IMDB;
               posterParam.id = tmdbDetail.imdbId;
-              id = `${tmdbDetail.imdbId}`;
+              id = getMetaId(config, id, tmdbDetail.imdbId);
             }
             poster = await getPosterUrl(posterParam, config);
             // Save content to DB

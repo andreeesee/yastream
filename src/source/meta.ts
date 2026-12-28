@@ -20,6 +20,8 @@ export interface ContentId {
   tmdbId?: number;
   tvdbId?: number;
   kisskhId?: string;
+  kissbaeId?: string;
+  asiantvId?: string;
   onetouchtvId?: string;
   idramaId?: string;
   mkvdramaId?: string;
