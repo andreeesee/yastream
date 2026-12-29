@@ -573,18 +573,30 @@ async function handleMergedCatalog(
   }
 
   const { skip, search } = args.extra;
+  const mergedPage = skip ? Math.floor(skip / 50) : 0;
   const settled = await Promise.allSettled(
     sources.map(async ({ provider: provName, country }) => {
       const provider = providersMap.get(provName);
       if (!provider) return [];
       const subId = `${provName}.${typeStr || args.type}.${country}`;
-      const subKey = `catalog:${args.type}:${subId}:${skip}:${search}:${config.nsfw}:${config.poster}`;
+      const providerPageSize =
+        provName === Provider.KISSBAE
+          ? 32
+          : provName === Provider.KISSKH && args.type === "movie"
+            ? 10
+            : 20;
+      const subSkip = mergedPage > 0 ? mergedPage * providerPageSize : undefined;
+      const subKey = `catalog:${args.type}:${subId}:${subSkip}:${search}:${config.nsfw}:${config.poster}`;
       const cached: ({ metas: MetaPreview[] } & Cache) | null = cache.get(subKey);
       if (cached?.metas) return cached.metas;
 
       const subArgs: AddonCatalogHandlerArgs = {
         ...args,
         id: subId,
+        extra: {
+          ...args.extra,
+          ...(subSkip !== undefined ? { skip: subSkip } : {}),
+        },
       };
       const rawMetas = search
         ? await provider.searchCatalog(subArgs, config)
@@ -852,8 +864,19 @@ function filterProvider(
   resource: ShortManifestResource,
 ) {
   let configResource: Provider[] = [];
-  if (resource === "catalog" || resource === "meta") {
+  if (resource === "catalog") {
     configResource = config.catalog;
+  } else if (resource === "meta") {
+    configResource = config.catalog.includes(Provider.MERGED)
+      ? Array.from(
+          new Set([
+            ...config.catalog,
+            Provider.KISSKH,
+            Provider.KISSBAE,
+            Provider.ASIANTV,
+          ]),
+        )
+      : config.catalog;
   } else if (resource === "stream" || resource === "subtitles") {
     configResource = config.stream;
   }

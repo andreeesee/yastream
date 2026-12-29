@@ -328,7 +328,14 @@ class ProviderService {
       year ?? tmdbDetail?.year,
       tmdbDetail?.releaseDate,
     );
-    const meta: MetaDetail = { id, type, name: title, poster, ...releaseFields };
+    const meta: MetaDetail = {
+      id,
+      type,
+      name: title,
+      poster,
+      ...(tmdbDetail?.overview ? { description: tmdbDetail.overview } : {}),
+      ...releaseFields,
+    };
     if (includeBackground) {
       meta.background = sitePoster;
     }

@@ -25,6 +25,7 @@ import StreamService from "../service/resource/stream-service.js";
 import SubtitleService from "../service/resource/subtitle-service.js";
 import { axiosGet } from "../utils/axios.js";
 import { cache, TTL_MS } from "../utils/cache.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
 import { RATE_LIMIT_DESCRIPTION, TICKCOUNTER_HOST } from "../utils/constant.js";
 import { isoFromYear, safeIsoDate, safeYear } from "../utils/date.js";
 import { getOrigin } from "../utils/domain.js";
@@ -221,6 +222,7 @@ export class KissKHScraperr extends BaseProvider {
           type: type,
           background: kissItem.thumbnail,
           poster: poster,
+          ...(tmdbDetail?.overview ? { description: tmdbDetail.overview } : {}),
           ...buildReleaseFields(
             kissItem.title,
             tmdbDetail?.year,
@@ -230,6 +232,97 @@ export class KissKHScraperr extends BaseProvider {
         return meta;
       }),
     );
+    return metas;
+  }
+
+  private static readonly NSFW_KEYWORD_REGEX =
+    /\b(18\+|r-?18|erotic|sensual|softcore|vivamax|alluring|seduce|seduct|lust|temptation|taboo|mistress|stepmother|intimate\s+massage|unfaithful|sexual|pleasure|desire|forbidden\s+love|nude|nudity|stripper|escort|female\s+hostel)\b/i;
+
+  private async getNsfwCatalog(
+    args: CatalogHandlerArgs,
+  ): Promise<MetaPreview[]> {
+    const { type, extra } = args;
+    const skip = extra.skip ?? 0;
+    const pageSize = 20;
+    const maxCuratedId = Math.max(...this.nsfwIds);
+    const dynamicIds: number[] = [];
+
+    // Dynamically discover newly added 18+ movies newer than our curated nsfwIds list
+    if (skip === 0) {
+      try {
+        const listUrls = [1, 2].map(
+          (p) =>
+            `${this.getExploreUrl()}?page=${p}&type=2&sub=0&country=0&status=2&order=2`,
+        );
+        const pages = await Promise.all(
+          listUrls.map((u) => axiosGet<KisskhCatalogData>(u)),
+        );
+        const candidates = pages
+          .filter((res): res is KisskhCatalogData => !!res?.data)
+          .flatMap((res) => res.data)
+          .filter((item) => item.id > maxCuratedId && !this.nsfwIds.has(item.id));
+
+        const checked = await mapWithConcurrency(candidates, 5, async (item) => {
+          try {
+            const detail = await this.getDetail(String(item.id));
+            const text = `${detail.title || ""} ${detail.description || ""}`;
+            if (KissKHScraperr.NSFW_KEYWORD_REGEX.test(text)) {
+              return detail;
+            }
+          } catch {
+            // ignore individual lookup errors
+          }
+          return null;
+        });
+
+        for (const d of checked) {
+          if (d?.id) {
+            const numId = Number(d.id);
+            if (Number.isFinite(numId)) {
+              dynamicIds.push(numId);
+              this.nsfwIds.add(numId);
+            }
+          }
+        }
+      } catch (err) {
+        this.logger.warn(`NSFW dynamic discovery skipped: ${err}`);
+      }
+    }
+
+    const allIds = Array.from(new Set([...dynamicIds, ...this.nsfwIds])).sort(
+      (a, b) => b - a,
+    );
+    const slice = allIds.slice(skip, skip + pageSize);
+    if (slice.length === 0) return [];
+
+    const details = await mapWithConcurrency(slice, 5, async (kid) => {
+      try {
+        return await this.getDetail(String(kid));
+      } catch {
+        return null;
+      }
+    });
+
+    const metas: MetaDetail[] = [];
+    for (const detail of details) {
+      if (!detail || !detail.title) continue;
+      const kisskhId = `${Prefix.KISSKH}:${detail.id}`;
+      const metaDetail: MetaDetail = {
+        id: kisskhId,
+        name: detail.title,
+        type,
+        poster: detail.thumbnail,
+        background: detail.thumbnail,
+        ...(detail.description ? { description: detail.description.trim() } : {}),
+        ...buildReleaseFields(detail.title, undefined, detail.releaseDate),
+      };
+      if (type === "movie") {
+        metaDetail.behaviorHints = {
+          defaultVideoId: `${kisskhId}:1:1`,
+        };
+      }
+      metas.push(metaDetail);
+    }
     return metas;
   }
 
@@ -251,6 +344,9 @@ export class KissKHScraperr extends BaseProvider {
     const completed = 2;
     const holliwood = "4";
     const [prefix, typeStr, countryName] = id.split(".");
+    if (countryName === "NSFW") {
+      return await this.getNsfwCatalog(args);
+    }
     if (countryName == "US") {
       t = holliwood;
     }
@@ -350,6 +446,7 @@ export class KissKHScraperr extends BaseProvider {
           type: type,
           background: kissItem.thumbnail,
           poster,
+          ...(tmdbDetail?.overview ? { description: tmdbDetail.overview } : {}),
           ...buildReleaseFields(
             kissItem.title,
             tmdbDetail?.year,

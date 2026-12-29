@@ -217,6 +217,7 @@ export class OnetouchtvScrapper extends BaseProvider {
         name: item.title,
         poster: item.image,
         type: type,
+        ...(tmdbDetail?.overview ? { description: tmdbDetail.overview } : {}),
         ...buildReleaseFields(
           item.title,
           tmdbDetail?.year || item.year,
@@ -326,6 +327,7 @@ export class OnetouchtvScrapper extends BaseProvider {
             poster: item.image,
             background: item.image,
             type: type,
+            ...(tmdbDetail?.overview ? { description: tmdbDetail.overview } : {}),
             ...buildReleaseFields(
               item.title,
               tmdbDetail?.year || item.year,

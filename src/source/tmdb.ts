@@ -136,6 +136,12 @@ class TMDBService extends BaseMeta {
       const detail = matchTitle<ContentDetail>(titles, title, year);
       const tv = detail[0];
       if (tv) {
+        if (year && tv.year > 1800 && Math.abs(tv.year - year) > 1) {
+          this.logger.warn(
+            `Year mismatch rejected | "${title}" (${year}) != TMDB "${tv.title}" (${tv.year})`,
+          );
+          return null;
+        }
         this.logger.log(`Found | ${tv.title} ${tv.year} ${tv.imdbId || ""}`);
         const detail = await this.getSeriesDetail(tv.id);
         return detail;
@@ -164,6 +170,12 @@ class TMDBService extends BaseMeta {
       const results = this.getMovies(movieResponse.results);
       const movie = matchTitle(results, title, year)[0];
       if (movie) {
+        if (year && movie.year > 1800 && Math.abs(movie.year - year) > 1) {
+          this.logger.warn(
+            `Year mismatch rejected | "${title}" (${year}) != TMDB "${movie.title}" (${movie.year})`,
+          );
+          return null;
+        }
         this.logger.log(
           `Found | ${movie.title} ${movie.year} ${movie.imdbId || ""}`,
         );
