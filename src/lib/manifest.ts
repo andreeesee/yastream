@@ -68,15 +68,20 @@ export const defaultCatalogs = [
 
 export const defaultConfig: UserConfig = {
   catalog: [
+    Provider.MERGED,
     Provider.KISSKH,
-    Provider.ONETOUCHTV,
+    Provider.KISSBAE,
+    Provider.ASIANTV,
     Provider.DRAMANICE,
+    // Provider.ONETOUCHTV,
     // Provider.MKVDRAMA
   ],
   stream: [
     Provider.KISSKH,
-    Provider.ONETOUCHTV,
+    Provider.KISSBAE,
+    Provider.ASIANTV,
     Provider.DRAMANICE,
+    // Provider.ONETOUCHTV,
     // Provider.MKVDRAMA
   ],
   catalogs: defaultCatalogs,
