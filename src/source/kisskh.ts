@@ -247,16 +247,14 @@ export class KissKHScraperr extends BaseProvider {
     const maxCuratedId = Math.max(...this.nsfwIds);
     const dynamicIds: number[] = [];
 
-    // Dynamically discover newly added 18+ movies newer than our curated nsfwIds list
-    // Scan 5 newest all-country pages + 2 newest Korean & Japanese movie pages
+    // Dynamically discover newly added 18+ movies newer than our curated nsfwIds list.
+    // Prioritize foreign: 3 newest Korean + 2 newest Japanese movie pages (50 latest foreign movies)
+    // plus 1 newest all-country page, capped & time-bounded so cold loads stay fast.
+    const prefetchedDetails = new Map<number, KisskhDetail>();
     if (skip === 0) {
       try {
         const listUrls = [
-          ...[1, 2, 3, 4, 5].map(
-            (p) =>
-              `${this.getExploreUrl()}?page=${p}&type=2&sub=0&country=0&status=2&order=2`,
-          ),
-          ...[1, 2].map(
+          ...[1, 2, 3].map(
             (p) =>
               `${this.getExploreUrl()}?page=${p}&type=2&sub=0&country=2&status=2&order=2`,
           ),
@@ -264,6 +262,7 @@ export class KissKHScraperr extends BaseProvider {
             (p) =>
               `${this.getExploreUrl()}?page=${p}&type=2&sub=0&country=3&status=2&order=2`,
           ),
+          `${this.getExploreUrl()}?page=1&type=2&sub=0&country=0&status=2&order=2`,
         ];
         const pages = await Promise.all(
           listUrls.map((u) => axiosGet<KisskhCatalogData>(u)),
@@ -282,9 +281,12 @@ export class KissKHScraperr extends BaseProvider {
             }
             seenCandidateIds.add(item.id);
             return true;
-          });
+          })
+          .slice(0, 30);
 
-        const checked = await mapWithConcurrency(candidates, 5, async (item) => {
+        const deadline = Date.now() + 12000;
+        const checked = await mapWithConcurrency(candidates, 10, async (item) => {
+          if (Date.now() > deadline) return null;
           try {
             const detail = await this.getDetail(String(item.id));
             const text = `${detail.title || ""} ${detail.description || ""}`;
@@ -303,6 +305,7 @@ export class KissKHScraperr extends BaseProvider {
             if (Number.isFinite(numId)) {
               dynamicIds.push(numId);
               this.nsfwIds.add(numId);
+              prefetchedDetails.set(numId, d);
             }
           }
         }
@@ -317,7 +320,9 @@ export class KissKHScraperr extends BaseProvider {
     const slice = allIds.slice(skip, skip + pageSize);
     if (slice.length === 0) return [];
 
-    const details = await mapWithConcurrency(slice, 5, async (kid) => {
+    const details = await mapWithConcurrency(slice, 10, async (kid) => {
+      const cached = prefetchedDetails.get(kid);
+      if (cached) return cached;
       try {
         return await this.getDetail(String(kid));
       } catch {
