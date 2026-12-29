@@ -631,7 +631,7 @@ async function handleMergedCatalog(
     return [];
   }
 
-  const skip = args.extra.skip ?? 0;
+  const skip = Number(args.extra.skip ?? 0) || 0;
   const search = args.extra.search;
   if (search) {
     const combined = await fetchMergedPageBatch(args, config, sources, typeStr, 0);
