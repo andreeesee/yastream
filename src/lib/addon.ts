@@ -561,19 +561,17 @@ const MERGED_REGION_SOURCES: Record<
   Philippine: [{ provider: Provider.KISSKH, country: "Philippine" }],
 };
 
-async function handleMergedCatalog(
+const MERGED_POOL_PAGES = 3;
+const MERGED_PAGE_SIZE = 50;
+
+async function fetchMergedPageBatch(
   args: AddonCatalogHandlerArgs,
   config: UserConfig,
+  sources: Array<{ provider: Provider; country: string }>,
+  typeStr: string | undefined,
+  pageIndex: number,
 ): Promise<MetaPreview[]> {
-  const [, typeStr, region] = args.id.split(".");
-  const sources = region ? MERGED_REGION_SOURCES[region] : undefined;
-  if (!sources?.length) {
-    logger.warn(`Merged catalog region not found: ${args.id}`);
-    return [];
-  }
-
-  const { skip, search } = args.extra;
-  const mergedPage = skip ? Math.floor(skip / 50) : 0;
+  const { search } = args.extra;
   const settled = await Promise.allSettled(
     sources.map(async ({ provider: provName, country }) => {
       const provider = providersMap.get(provName);
@@ -585,7 +583,7 @@ async function handleMergedCatalog(
           : provName === Provider.KISSKH && args.type === "movie"
             ? 10
             : 20;
-      const subSkip = mergedPage > 0 ? mergedPage * providerPageSize : undefined;
+      const subSkip = pageIndex > 0 ? pageIndex * providerPageSize : undefined;
       const subKey = `catalog:${args.type}:${subId}:${subSkip}:${search}:${config.nsfw}:${config.poster}`;
       const cached: ({ metas: MetaPreview[] } & Cache) | null = cache.get(subKey);
       if (cached?.metas) return cached.metas;
@@ -613,16 +611,66 @@ async function handleMergedCatalog(
     }),
   );
 
-  const combined = settled.flatMap((res, idx) => {
+  return settled.flatMap((res, idx) => {
     if (res.status === "fulfilled") return res.value;
     logger.warn(
-      `Merged source ${sources[idx]?.provider} failed for ${args.id}: ${res.reason}`,
+      `Merged source ${sources[idx]?.provider} page ${pageIndex + 1} failed for ${args.id}: ${res.reason}`,
     );
     return [];
   });
+}
 
-  const deduped = deduplicateMetas(combined);
-  return search ? deduped : sortMetasByReleaseDate(deduped);
+async function handleMergedCatalog(
+  args: AddonCatalogHandlerArgs,
+  config: UserConfig,
+): Promise<MetaPreview[]> {
+  const [, typeStr, region] = args.id.split(".");
+  const sources = region ? MERGED_REGION_SOURCES[region] : undefined;
+  if (!sources?.length) {
+    logger.warn(`Merged catalog region not found: ${args.id}`);
+    return [];
+  }
+
+  const skip = args.extra.skip ?? 0;
+  const search = args.extra.search;
+  if (search) {
+    const combined = await fetchMergedPageBatch(args, config, sources, typeStr, 0);
+    return deduplicateMetas(combined);
+  }
+
+  // Build & cache a unified 3-page pool (~150-180 items) sorted globally by release date
+  // so skip=0, skip=50, skip=100 flow strictly newest -> oldest without resetting to 2026.
+  const poolKey = `merged-pool:${args.type}:${args.id}:${config.nsfw}:${config.poster}`;
+  let pool: MetaPreview[] | null = cache.get(poolKey);
+  if (!pool) {
+    const pageBatches = await Promise.all(
+      Array.from({ length: MERGED_POOL_PAGES }, (_, p) =>
+        fetchMergedPageBatch(args, config, sources, typeStr, p),
+      ),
+    );
+    const deduped = deduplicateMetas(pageBatches.flat());
+    pool = sortMetasByReleaseDate(deduped);
+    if (pool.length > 0) {
+      cache.set(poolKey, pool, 4 * 60 * 60 * 1000);
+    }
+  }
+
+  if (skip < pool.length) {
+    return pool.slice(skip, skip + MERGED_PAGE_SIZE);
+  }
+
+  // Deep pagination beyond the 3-page pool
+  const extraPage = Math.floor(skip / MERGED_PAGE_SIZE);
+  const extraBatch = await fetchMergedPageBatch(
+    args,
+    config,
+    sources,
+    typeStr,
+    extraPage,
+  );
+  const seenIds = new Set(pool.map((m) => m.id));
+  const fresh = deduplicateMetas(extraBatch).filter((m) => !seenIds.has(m.id));
+  return sortMetasByReleaseDate(fresh);
 }
 
 export async function buildCatalogHandler(
