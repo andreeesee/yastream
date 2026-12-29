@@ -248,19 +248,41 @@ export class KissKHScraperr extends BaseProvider {
     const dynamicIds: number[] = [];
 
     // Dynamically discover newly added 18+ movies newer than our curated nsfwIds list
+    // Scan 5 newest all-country pages + 2 newest Korean & Japanese movie pages
     if (skip === 0) {
       try {
-        const listUrls = [1, 2].map(
-          (p) =>
-            `${this.getExploreUrl()}?page=${p}&type=2&sub=0&country=0&status=2&order=2`,
-        );
+        const listUrls = [
+          ...[1, 2, 3, 4, 5].map(
+            (p) =>
+              `${this.getExploreUrl()}?page=${p}&type=2&sub=0&country=0&status=2&order=2`,
+          ),
+          ...[1, 2].map(
+            (p) =>
+              `${this.getExploreUrl()}?page=${p}&type=2&sub=0&country=2&status=2&order=2`,
+          ),
+          ...[1, 2].map(
+            (p) =>
+              `${this.getExploreUrl()}?page=${p}&type=2&sub=0&country=3&status=2&order=2`,
+          ),
+        ];
         const pages = await Promise.all(
           listUrls.map((u) => axiosGet<KisskhCatalogData>(u)),
         );
+        const seenCandidateIds = new Set<number>();
         const candidates = pages
           .filter((res): res is KisskhCatalogData => !!res?.data)
           .flatMap((res) => res.data)
-          .filter((item) => item.id > maxCuratedId && !this.nsfwIds.has(item.id));
+          .filter((item) => {
+            if (
+              item.id <= maxCuratedId ||
+              this.nsfwIds.has(item.id) ||
+              seenCandidateIds.has(item.id)
+            ) {
+              return false;
+            }
+            seenCandidateIds.add(item.id);
+            return true;
+          });
 
         const checked = await mapWithConcurrency(candidates, 5, async (item) => {
           try {
@@ -303,9 +325,24 @@ export class KissKHScraperr extends BaseProvider {
       }
     });
 
+    const isFilipino = (country?: string) =>
+      /philippine/i.test(country ?? "");
+
+    const validDetails = details.filter(
+      (d): d is KisskhDetail => Boolean(d && d.title),
+    );
+    // Prioritize foreign (non-Filipino) NSFW first, newest-first within each group
+    validDetails.sort((a, b) => {
+      const aPh = isFilipino(a.country) ? 1 : 0;
+      const bPh = isFilipino(b.country) ? 1 : 0;
+      if (aPh !== bPh) return aPh - bPh;
+      const aTs = Date.parse(a.releaseDate || "") || 0;
+      const bTs = Date.parse(b.releaseDate || "") || 0;
+      return bTs - aTs;
+    });
+
     const metas: MetaDetail[] = [];
-    for (const detail of details) {
-      if (!detail || !detail.title) continue;
+    for (const detail of validDetails) {
       const kisskhId = `${Prefix.KISSKH}:${detail.id}`;
       const metaDetail: MetaDetail = {
         id: kisskhId,

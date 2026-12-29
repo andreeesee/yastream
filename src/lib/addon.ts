@@ -670,7 +670,10 @@ export async function buildCatalogHandler(
     const rawMetas = search
       ? await provider.searchCatalog(args, config)
       : await provider.getCatalog(args, config);
-    const metas = search ? rawMetas : sortMetasByReleaseDate(rawMetas);
+    const metas =
+      search || id.endsWith(".NSFW")
+        ? rawMetas
+        : sortMetasByReleaseDate(rawMetas);
     const metaPreviews: { metas: MetaPreview[] } & Cache = { metas: metas };
     if (metas.length > 0) {
       metaPreviews.cacheMaxAge = 2 * 60 * 60;
