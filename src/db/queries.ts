@@ -269,8 +269,17 @@ export async function deleteStream(id: string) {
 export async function upsertSubtitles(
   subtitleRows: Omit<ESubtitleInsert, "createdAt">[],
 ) {
-  if (!db) return;
-  const now = Date.now();
+  if (!db || subtitleRows.length === 0) return;
+  const firstProviderId = subtitleRows[0]?.providerContentId;
+  if (firstProviderId) {
+    const parent = await getProviderContentById(firstProviderId);
+    if (!parent) {
+      logger.debug(
+        `Skipping subtitle DB cache: provider_content ${firstProviderId} not stored yet`,
+      );
+      return;
+    }
+  }
   const rows = subtitleRows.map((subtitle) => ({
     id: subtitle.id,
     providerContentId: subtitle.providerContentId,
