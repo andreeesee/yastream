@@ -125,7 +125,15 @@ export function buildReleaseFields(
   year?: number | string | null,
   releaseDate?: string | null,
 ): { releaseInfo?: string; released?: string } {
-  // 1. Exact release date (e.g. TMDB "YYYY-MM-DD" or ISO string)
+  const bracketedTitleYear = title
+    ? (() => {
+        const m = /[\(\[]\s*(19\d{2}|20\d{2})\s*[\)\]]/.exec(title);
+        return m?.[1] ? Number.parseInt(m[1], 10) : undefined;
+      })()
+    : undefined;
+
+  // 1. Exact release date (e.g. TMDB "YYYY-MM-DD" or ISO string),
+  //    unless the title explicitly declares a different bracketed year (e.g. KissKH upload date 2026 vs "(2020)")
   if (releaseDate && typeof releaseDate === "string") {
     const trimmed = releaseDate.trim();
     if (trimmed) {
@@ -135,7 +143,7 @@ export function buildReleaseFields(
       const parsed = new Date(normalized);
       if (!Number.isNaN(parsed.getTime())) {
         const y = parsed.getUTCFullYear();
-        if (y >= 1900 && y <= 2100) {
+        if (y >= 1900 && y <= 2100 && (!bracketedTitleYear || Math.abs(y - bracketedTitleYear) <= 1)) {
           return {
             releaseInfo: String(y),
             released: parsed.toISOString(),
@@ -143,6 +151,14 @@ export function buildReleaseFields(
         }
       }
     }
+  }
+
+  // 2. Bracketed title year overrides mismatched provider upload years
+  if (bracketedTitleYear) {
+    return {
+      releaseInfo: String(bracketedTitleYear),
+      released: `${bracketedTitleYear}-01-01T00:00:00.000Z`,
+    };
   }
 
   // 2. Explicit year from TMDB or provider
@@ -380,7 +396,7 @@ export function formatYaStream<
   const shortTitle =
     cleanTitle.length > 32 ? `${cleanTitle.slice(0, 31)}…` : cleanTitle;
 
-  const isSeries = content.type === "series" || Boolean(content.season);
+  const isSeries = content.type === "series" || (content.type !== "movie" && Boolean(content.season));
   const titleHasYear = content.year ? cleanTitle.includes(String(content.year)) : false;
   const epTag = isSeries
     ? `(S${String(content.season ?? 1).padStart(2, "0")}E${String(content.episode ?? 1).padStart(2, "0")})`
