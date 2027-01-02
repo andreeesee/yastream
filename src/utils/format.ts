@@ -313,10 +313,11 @@ export function getStreamSortPriority(
 
 export function formatYaStream<
   T extends {
-    name?: string;
-    description?: string;
-    url?: string;
-    externalUrl?: string;
+    name?: string | undefined;
+    description?: string | undefined;
+    url?: string | undefined;
+    externalUrl?: string | undefined;
+    behaviorHints?: object | undefined;
   },
 >(stream: T, providerName: string, content: StreamFormatContext): T {
   // Leave rate-limit / external notice items untouched
@@ -406,9 +407,25 @@ export function formatYaStream<
 
   const metaLine = `📺 ➲  ${metaBits.join(" • ")}`;
 
+  const pttEp =
+    content.type === "series" || content.season || content.episode
+      ? `S${String(content.season ?? 1).padStart(2, "0")}E${String(content.episode ?? 1).padStart(2, "0")}`
+      : content.year
+        ? `(${content.year})`
+        : "";
+  const pttRes = resMatch ? resMatch.toLowerCase().replace("4k", "2160p") : "1080p";
+  const pttGroup = label.replace(/[^A-Za-z0-9]/g, "");
+  const pttFilename = [cleanTitle, pttEp, pttRes, "WEB-DL", "H.264", "AAC"]
+    .filter(Boolean)
+    .join(" ") + `-${pttGroup}`;
+
   return {
     ...stream,
     name: formattedName,
     description: `${sourceLine}\n${titleLine}\n${metaLine}`,
+    behaviorHints: {
+      ...(stream.behaviorHints ?? {}),
+      filename: pttFilename,
+    },
   };
 }
