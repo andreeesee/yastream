@@ -318,9 +318,11 @@ export class KissKHScraperr extends BaseProvider {
         (a, b) => b - a,
       );
 
-      const details = await mapWithConcurrency(allIds, 4, async (kid) => {
+      const poolDeadline = Date.now() + 20000;
+      const details = await mapWithConcurrency(allIds.slice(0, 75), 5, async (kid) => {
         const cached = prefetchedDetails.get(kid);
         if (cached) return cached;
+        if (Date.now() > poolDeadline) return null;
         try {
           return await this.getDetail(String(kid));
         } catch {

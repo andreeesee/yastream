@@ -379,6 +379,9 @@ class TMDBService extends BaseMeta {
         thumbnail: thumbnail,
         year: year,
         ...(movie.release_date ? { releaseDate: movie.release_date } : {}),
+        ...(movie.original_language
+          ? { originalLanguage: movie.original_language }
+          : {}),
         type: "movie",
         tmdbId: movie.id,
       };
