@@ -22,7 +22,7 @@ import { matchTitle } from "../utils/fuse.js";
 import { probeStreamInfo } from "../utils/info.js";
 import { ContentDetail } from "./meta.js";
 import { BaseProvider } from "./provider.js";
-import { tmdb } from "./tmdb.js";
+import { countryToExpectedLangs, tmdb } from "./tmdb.js";
 
 export function slugTmdbId(slug: string): string | null {
   return /(-\d+)$/.exec(slug)?.[1]?.slice(1) ?? null;
@@ -149,7 +149,7 @@ export class KissbaeScraper extends BaseProvider {
       const results = (data?.results ?? []).filter((item) =>
         this.matchesType(item, args.type),
       );
-      return await mapWithConcurrency(results, 5, (item) =>
+      const previews = await mapWithConcurrency(results, 5, (item) =>
         this.toMetaPreview(
           {
             slug: item.slug,
@@ -162,6 +162,7 @@ export class KissbaeScraper extends BaseProvider {
           false,
         ),
       );
+      return previews.filter((p): p is MetaPreview => p !== null);
     } catch (error) {
       handleError(error, this.logger, `Failed to search ${args.extra.search}`);
       return [];
@@ -184,9 +185,11 @@ export class KissbaeScraper extends BaseProvider {
       const html = await axiosGet<string>(url);
       if (!html) return [];
       const items = parseBrowseItems(html);
-      return await mapWithConcurrency(items, 5, (item) =>
-        this.toMetaPreview(item, type, config, true),
+      const expectedLangs = countryToExpectedLangs(name);
+      const previews = await mapWithConcurrency(items, 5, (item) =>
+        this.toMetaPreview(item, type, config, true, expectedLangs),
       );
+      return previews.filter((p): p is MetaPreview => p !== null);
     } catch (error) {
       handleError(error, this.logger, `Failed to get catalog ${args.id}`);
       return [];
@@ -461,9 +464,20 @@ export class KissbaeScraper extends BaseProvider {
     type: ContentType,
     config: UserConfig,
     saveToDb = true,
-  ): Promise<MetaPreview> {
+    expectedLangs?: string[],
+  ): Promise<MetaPreview | null> {
     const tmdbId = slugTmdbId(item.slug);
     const tmdbDetail = tmdbId ? await tmdb.getDetailTmdb(tmdbId, type) : null;
+    if (
+      expectedLangs?.length &&
+      tmdbDetail?.originalLanguage &&
+      !expectedLangs.includes(tmdbDetail.originalLanguage)
+    ) {
+      this.logger.warn(
+        `Country/language mismatch dropped | "${item.title}" (lang=${tmdbDetail.originalLanguage}, expected=${expectedLangs.join("/")})`,
+      );
+      return null;
+    }
     return ProviderService.buildCatalogPreview(
       {
         provider: this.name,

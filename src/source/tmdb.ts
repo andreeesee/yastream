@@ -34,6 +34,7 @@ export interface TmdbTvResult {
   original_name: string;
   overview: string;
   first_air_date: string;
+  original_language?: string;
   poster_path: string;
   backdrop_path?: string;
 }
@@ -73,6 +74,7 @@ export interface TmdbMovieResult {
   original_title: string;
   overview: string;
   release_date: string;
+  original_language?: string;
   poster_path: string;
   backdrop_path?: string;
 }
@@ -84,6 +86,24 @@ interface TmdbTvSearch {
   results: TmdbTvResult[];
 }
 export const TMDB_HOST = "api.tmdb.org";
+
+const COUNTRY_TO_TMDB_LANGS: Record<string, string[]> = {
+  korean: ["ko"],
+  chinese: ["zh", "cn"],
+  japanese: ["ja"],
+  hongkong: ["cn", "zh"],
+  cantonese: ["cn", "zh"],
+  taiwanese: ["zh", "cn"],
+  thai: ["th"],
+  philippine: ["tl", "fil"],
+  us: ["en"],
+};
+
+export function countryToExpectedLangs(country?: string): string[] | undefined {
+  if (!country) return undefined;
+  return COUNTRY_TO_TMDB_LANGS[country.toLowerCase()];
+}
+
 class TMDBService extends BaseMeta {
   private apiKey: string = ENV.TMDB_API_KEY;
   private baseUrl: string = `https://${TMDB_HOST}/3`;
@@ -94,6 +114,7 @@ class TMDBService extends BaseMeta {
     search: string,
     type: ContentType,
     year?: number,
+    expectedLangs?: string[],
   ): Promise<ContentDetail | null> {
     const extracted = extractTitle(search);
     const season = extracted.season || 1;
@@ -104,19 +125,27 @@ class TMDBService extends BaseMeta {
       year = undefined;
     }
     if (type === "series") {
-      return await this.searchSeriesDetail(search, year);
+      return await this.searchSeriesDetail(search, year, expectedLangs);
     } else {
-      return await this.searchMovieDetail(search, year);
+      return await this.searchMovieDetail(search, year, expectedLangs);
     }
   }
 
   async searchSeriesDetail(
     title: string,
     year?: number,
+    expectedLangs?: string[],
   ): Promise<ContentDetail | null> {
     try {
       const response = await this.getSearchSeries(title, year);
-      const titles = response.results.map((result) => {
+      const rawResults = expectedLangs?.length
+        ? response.results.filter(
+            (r) =>
+              r.original_language &&
+              expectedLangs.includes(r.original_language),
+          )
+        : response.results;
+      const titles = rawResults.map((result) => {
         const year = this.parseYear(result.first_air_date, result.name);
         const thumbnail = result.poster_path
           ? `${this.imageUrl}/t/p/w500${result.poster_path}`
@@ -128,6 +157,9 @@ class TMDBService extends BaseMeta {
           thumbnail: thumbnail,
           year: year,
           ...(result.first_air_date ? { releaseDate: result.first_air_date } : {}),
+          ...(result.original_language
+            ? { originalLanguage: result.original_language }
+            : {}),
           type: "series",
           tmdbId: result.id,
         };
@@ -164,10 +196,18 @@ class TMDBService extends BaseMeta {
   async searchMovieDetail(
     title: string,
     year?: number,
+    expectedLangs?: string[],
   ): Promise<ContentDetail | null> {
     try {
       const movieResponse = await this.getSearchMovie(title, year);
-      const results = this.getMovies(movieResponse.results);
+      const rawResults = expectedLangs?.length
+        ? movieResponse.results.filter(
+            (r) =>
+              r.original_language &&
+              expectedLangs.includes(r.original_language),
+          )
+        : movieResponse.results;
+      const results = this.getMovies(rawResults);
       const movie = matchTitle(results, title, year)[0];
       if (movie) {
         if (year && movie.year > 1800 && Math.abs(movie.year - year) > 1) {
@@ -310,6 +350,9 @@ class TMDBService extends BaseMeta {
       thumbnail: thumbnail,
       year: year,
       ...(movie.release_date ? { releaseDate: movie.release_date } : {}),
+      ...(movie.original_language
+        ? { originalLanguage: movie.original_language }
+        : {}),
       type: "movie",
       tmdbId: movie.id,
     };
@@ -369,6 +412,9 @@ class TMDBService extends BaseMeta {
         overview: series.overview,
         year: year,
         ...(series.first_air_date ? { releaseDate: series.first_air_date } : {}),
+        ...(series.original_language
+          ? { originalLanguage: series.original_language }
+          : {}),
         type: "series",
         tmdbId: series.id,
         thumbnail: thumbnail,

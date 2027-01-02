@@ -719,7 +719,7 @@ export async function buildCatalogHandler(
       ? await provider.searchCatalog(args, config)
       : await provider.getCatalog(args, config);
     const metas =
-      search || id.endsWith(".NSFW")
+      search || id.endsWith(".NSFW") || id.endsWith(".NSFW_PH")
         ? rawMetas
         : sortMetasByReleaseDate(rawMetas);
     const metaPreviews: { metas: MetaPreview[] } & Cache = { metas: metas };

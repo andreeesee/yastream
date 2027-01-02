@@ -130,7 +130,13 @@ function buildCatalogMap(catalogs: string[] = defaultCatalogs) {
         : [{ name: "skip", isRequired: false }];
     const providerLabel = (prefix && providerShortName[prefix]) || prefix || "";
     const prettyName =
-      name === "HongKong" ? "Hong Kong / Cantonese" : name;
+      name === "HongKong"
+        ? "Hong Kong / Cantonese"
+        : name === "NSFW"
+          ? "NSFW (Foreign)"
+          : name === "NSFW_PH"
+            ? "NSFW (Filipino)"
+            : name;
     const typeLabel =
       type === "movie"
         ? "Movies"

@@ -47,7 +47,7 @@ import { getSetDecryptedSubtitle } from "./kisskh-subtitle.js";
 import { ContentDetail } from "./meta.js";
 import { getPosterUrl, PosterParam } from "./poster/poster.js";
 import { BaseProvider } from "./provider.js";
-import { tmdb } from "./tmdb.js";
+import { countryToExpectedLangs, tmdb } from "./tmdb.js";
 
 export interface SearchResult {
   id: string;
@@ -240,18 +240,19 @@ export class KissKHScraperr extends BaseProvider {
 
   private async getNsfwCatalog(
     args: CatalogHandlerArgs,
+    mode: "foreign" | "filipino" = "foreign",
   ): Promise<MetaPreview[]> {
     const { type, extra } = args;
     const skip = Number(extra.skip ?? 0) || 0;
     const pageSize = 40;
-    const maxCuratedId = Math.max(...this.nsfwIds);
-    const dynamicIds: number[] = [];
+    const poolCacheKey = "kisskh:nsfw:pool";
+    let validDetails: KisskhDetail[] | null = cache.get(poolCacheKey);
 
-    // Dynamically discover newly added 18+ movies newer than our curated nsfwIds list.
-    // Prioritize foreign: 3 newest Korean + 2 newest Japanese movie pages (50 latest foreign movies)
-    // plus 1 newest all-country page, capped & time-bounded so cold loads stay fast.
-    const prefetchedDetails = new Map<number, KisskhDetail>();
-    if (skip === 0) {
+    if (!validDetails) {
+      const maxCuratedId = Math.max(...this.nsfwIds);
+      const dynamicIds: number[] = [];
+      const prefetchedDetails = new Map<number, KisskhDetail>();
+
       try {
         const listUrls = [
           ...[1, 2, 3].map(
@@ -285,7 +286,7 @@ export class KissKHScraperr extends BaseProvider {
           .slice(0, 30);
 
         const deadline = Date.now() + 12000;
-        const checked = await mapWithConcurrency(candidates, 10, async (item) => {
+        const checked = await mapWithConcurrency(candidates, 4, async (item) => {
           if (Date.now() > deadline) return null;
           try {
             const detail = await this.getDetail(String(item.id));
@@ -312,42 +313,46 @@ export class KissKHScraperr extends BaseProvider {
       } catch (err) {
         this.logger.warn(`NSFW dynamic discovery skipped: ${err}`);
       }
-    }
 
-    const allIds = Array.from(new Set([...dynamicIds, ...this.nsfwIds])).sort(
-      (a, b) => b - a,
-    );
-    const slice = allIds.slice(skip, skip + pageSize);
-    if (slice.length === 0) return [];
+      const allIds = Array.from(new Set([...dynamicIds, ...this.nsfwIds])).sort(
+        (a, b) => b - a,
+      );
 
-    const details = await mapWithConcurrency(slice, 4, async (kid) => {
-      const cached = prefetchedDetails.get(kid);
-      if (cached) return cached;
-      try {
-        return await this.getDetail(String(kid));
-      } catch {
-        return null;
+      const details = await mapWithConcurrency(allIds, 4, async (kid) => {
+        const cached = prefetchedDetails.get(kid);
+        if (cached) return cached;
+        try {
+          return await this.getDetail(String(kid));
+        } catch {
+          return null;
+        }
+      });
+
+      validDetails = details.filter(
+        (d): d is KisskhDetail => Boolean(d && d.title),
+      );
+      if (validDetails.length > 0) {
+        cache.set(poolCacheKey, validDetails, 4 * 60 * 60 * 1000);
       }
-    });
+    }
 
     const isFilipino = (country?: string) =>
       /philippine/i.test(country ?? "");
 
-    const validDetails = details.filter(
-      (d): d is KisskhDetail => Boolean(d && d.title),
+    const filtered = validDetails.filter((d) =>
+      mode === "filipino" ? isFilipino(d.country) : !isFilipino(d.country),
     );
-    // Prioritize foreign (non-Filipino) NSFW first, newest-first within each group
-    validDetails.sort((a, b) => {
-      const aPh = isFilipino(a.country) ? 1 : 0;
-      const bPh = isFilipino(b.country) ? 1 : 0;
-      if (aPh !== bPh) return aPh - bPh;
-      const aTs = Date.parse(a.releaseDate || "") || 0;
-      const bTs = Date.parse(b.releaseDate || "") || 0;
+    filtered.sort((a, b) => {
+      const aRel = buildReleaseFields(a.title, undefined, a.releaseDate).released;
+      const bRel = buildReleaseFields(b.title, undefined, b.releaseDate).released;
+      const aTs = Date.parse(aRel || "") || 0;
+      const bTs = Date.parse(bRel || "") || 0;
       return bTs - aTs;
     });
 
+    const slice = filtered.slice(skip, skip + pageSize);
     const metas: MetaDetail[] = [];
-    for (const detail of validDetails) {
+    for (const detail of slice) {
       const kisskhId = `${Prefix.KISSKH}:${detail.id}`;
       const metaDetail: MetaDetail = {
         id: kisskhId,
@@ -387,7 +392,10 @@ export class KissKHScraperr extends BaseProvider {
     const holliwood = "4";
     const [prefix, typeStr, countryName] = id.split(".");
     if (countryName === "NSFW") {
-      return await this.getNsfwCatalog(args);
+      return await this.getNsfwCatalog(args, "foreign");
+    }
+    if (countryName === "NSFW_PH") {
+      return await this.getNsfwCatalog(args, "filipino");
     }
     if (countryName == "US") {
       t = holliwood;
@@ -424,9 +432,10 @@ export class KissKHScraperr extends BaseProvider {
       .filter((res): res is KisskhCatalogData => !!res?.data)
       .flatMap((res) => res.data);
 
-    // 3. Search TMDB using the flattened list
+    // 3. Search TMDB using the flattened list with country language guard
+    const expectedLangs = countryToExpectedLangs(countryName);
     const tmdbDetails = await Promise.all(
-      flatDatas.map((item) => tmdb.searchDetail(item.title, type)),
+      flatDatas.map((item) => tmdb.searchDetail(item.title, type, undefined, expectedLangs)),
     );
 
     // 4. Map to final Meta format

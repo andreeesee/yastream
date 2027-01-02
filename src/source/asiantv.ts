@@ -18,7 +18,7 @@ import { matchTitle } from "../utils/fuse.js";
 import { probeStreamInfo } from "../utils/info.js";
 import { ContentDetail } from "./meta.js";
 import { BaseProvider } from "./provider.js";
-import { tmdb } from "./tmdb.js";
+import { countryToExpectedLangs, tmdb } from "./tmdb.js";
 
 export function sortEpisodes(episodes: AsiantvEpisode[]): AsiantvEpisode[] {
   if (episodes.length === 0) return [];
@@ -112,8 +112,9 @@ export class AsiantvScraper extends BaseProvider {
       const movies = data.movies.filter((movie) =>
         this.matchesType(movie, type),
       );
+      const expectedLangs = countryToExpectedLangs(name);
       return await mapWithConcurrency(movies, 5, (movie) =>
-        this.toMetaPreview(movie, type, config, true),
+        this.toMetaPreview(movie, type, config, true, expectedLangs),
       );
     } catch (error) {
       handleError(error, this.logger, `Failed to get catalog ${args.id}`);
@@ -348,12 +349,14 @@ export class AsiantvScraper extends BaseProvider {
     type: ContentType,
     config: UserConfig,
     saveToDb = true,
+    expectedLangs?: string[],
   ): Promise<MetaPreview> {
     const displayTitle = movie.englishTitle || movie.title;
     const tmdbDetail = await tmdb.searchDetail(
       stripLanguageTag(displayTitle),
       type,
       isValidYear(movie.year) ? movie.year : undefined,
+      expectedLangs,
     );
     return ProviderService.buildCatalogPreview(
       {

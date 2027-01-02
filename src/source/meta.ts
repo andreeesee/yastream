@@ -9,6 +9,7 @@ export interface ContentDetail extends ContentId {
   overview?: string;
   year: number;
   releaseDate?: string;
+  originalLanguage?: string;
   type: ContentType;
   season?: number;
   episode?: number;
