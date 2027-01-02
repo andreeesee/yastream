@@ -242,8 +242,8 @@ export class KissKHScraperr extends BaseProvider {
     args: CatalogHandlerArgs,
   ): Promise<MetaPreview[]> {
     const { type, extra } = args;
-    const skip = extra.skip ?? 0;
-    const pageSize = 20;
+    const skip = Number(extra.skip ?? 0) || 0;
+    const pageSize = 40;
     const maxCuratedId = Math.max(...this.nsfwIds);
     const dynamicIds: number[] = [];
 
@@ -320,7 +320,7 @@ export class KissKHScraperr extends BaseProvider {
     const slice = allIds.slice(skip, skip + pageSize);
     if (slice.length === 0) return [];
 
-    const details = await mapWithConcurrency(slice, 10, async (kid) => {
+    const details = await mapWithConcurrency(slice, 4, async (kid) => {
       const cached = prefetchedDetails.get(kid);
       if (cached) return cached;
       try {

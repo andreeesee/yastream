@@ -351,68 +351,57 @@ export function formatYaStream<
       ? extraTag
       : undefined;
 
-  // Build crisp left-column name (Nuvio / Stremio style)
-  let icon = "⚡";
-  if (isTbUncached) icon = "⏳";
-  else if (isProxied) icon = "🌐";
+  const toSmallCaps = (s: string) => {
+    const map: Record<string, string> = {
+      a: "ᴀ", b: "ʙ", c: "ᴄ", d: "ᴅ", e: "ᴇ", f: "ғ", g: "ɢ", h: "ʜ",
+      i: "ɪ", j: "ᴊ", k: "ᴋ", l: "ʟ", m: "ᴍ", n: "ɴ", o: "ᴏ", p: "ᴘ",
+      q: "ǫ", r: "ʀ", s: "s", t: "ᴛ", u: "ᴜ", v: "ᴠ", w: "ᴡ", x: "x",
+      y: "ʏ", z: "ᴢ",
+    };
+    return s.toLowerCase().replace(/[a-z]/g, (ch) => map[ch] ?? ch);
+  };
 
-  const qualityBadge = resMatch
-    ? resMatch.toUpperCase()
-    : providerName === "kisskh"
-      ? "HLS (MPV)"
-      : isProxied
-        ? "HLS Proxied"
-        : "HLS Direct";
+  // Build monochrome minimalist left-column name matching AIOStreams custom formatter
+  const resText = resMatch
+    ? resMatch.toLowerCase().replace("2160p", "4K").replace("4k", "4K")
+    : "HLS";
 
-  const topLine = isTbCached
-    ? `⚡ ${ENV.DISPLAY_NAME} • TB+`
-    : isTbUncached
-      ? `⏳ ${ENV.DISPLAY_NAME} • TB`
-      : `${icon} ${ENV.DISPLAY_NAME} • ${label}`;
+  let prefix = "";
+  if (isTbCached) prefix = "✦ ";
+  else if (isTbUncached) prefix = "✧ ";
+  if (isProxied) prefix += "⇋ ";
 
-  const subParts = [qualityBadge];
-  if (sizeMatch) subParts.push(sizeMatch);
-  else if (hosterTag) subParts.push(hosterTag);
+  const serviceSuffix = isTbCached || isTbUncached ? " · TB" : "";
+  const topLine = `${prefix}${resText}${serviceSuffix}`;
+  const formattedName = sizeMatch ? `${topLine}\n${sizeMatch}` : topLine;
 
-  const formattedName = `${topLine}\n${subParts.join(" • ")}`;
-
-  // Build right-column description matching AIOStreams aesthetic
+  // Build monochrome minimalist right-column description
   const cleanTitle = (content.title || rawDesc.split("\n")[0] || "Stream").trim();
   const shortTitle =
-    cleanTitle.length > 34 ? `${cleanTitle.slice(0, 33)}…` : cleanTitle;
+    cleanTitle.length > 32 ? `${cleanTitle.slice(0, 31)}…` : cleanTitle;
 
-  const epTag =
-    content.type === "series" || content.season || content.episode
-      ? `(S${String(content.season ?? 1).padStart(2, "0")} • E${String(content.episode ?? 1).padStart(2, "0")})`
-      : content.year
-        ? `(${content.year})`
-        : "";
+  const isSeries = content.type === "series" || Boolean(content.season);
+  const titleHasYear = content.year ? cleanTitle.includes(String(content.year)) : false;
+  const epTag = isSeries
+    ? `(S${String(content.season ?? 1).padStart(2, "0")}E${String(content.episode ?? 1).padStart(2, "0")})`
+    : content.year && !titleHasYear
+      ? `(${content.year})`
+      : "";
 
-  const sourceLine = hosterTag ? `🚀 ➲  ${label} • ${hosterTag}` : `🚀 ➲  ${label}`;
-  const titleLine = epTag ? `🎬 ➲  ${shortTitle} ${epTag}` : `🎬 ➲  ${shortTitle}`;
+  const titleLine = epTag ? `📽 ${shortTitle} ${epTag}` : `📽 ${shortTitle}`;
+  const metaParts = [
+    "｢ʏᴀsᴛʀᴇᴀᴍ｣",
+    "ʜᴛᴛᴘ",
+    toSmallCaps(label),
+    ...(hosterTag ? [toSmallCaps(hosterTag)] : []),
+  ];
+  const metaLine = metaParts.join(" · ");
 
-  const metaBits: string[] = [];
-  if (resMatch) metaBits.push(resMatch.toUpperCase());
-  else if (extraTag && !hosterTag) metaBits.push(extraTag);
-  else metaBits.push("HLS");
-
-  if (isTbCached) metaBits.push("Cached (TorBox)");
-  else if (isTbUncached) metaBits.push("Uncached (TorBox)");
-  else if (isProxied) metaBits.push("Proxied");
-  else if (providerName === "kisskh") metaBits.push("MPV Player");
-  else metaBits.push("Direct");
-
-  if (sizeMatch) metaBits.push(sizeMatch);
-  if (durMatch) metaBits.push(durMatch);
-
-  const metaLine = `📺 ➲  ${metaBits.join(" • ")}`;
-
-  const pttEp =
-    content.type === "series" || content.season || content.episode
-      ? `S${String(content.season ?? 1).padStart(2, "0")}E${String(content.episode ?? 1).padStart(2, "0")}`
-      : content.year
-        ? `(${content.year})`
-        : "";
+  const pttEp = isSeries
+    ? `S${String(content.season ?? 1).padStart(2, "0")}E${String(content.episode ?? 1).padStart(2, "0")}`
+    : content.year && !titleHasYear
+      ? `(${content.year})`
+      : "";
   const pttRes = resMatch ? resMatch.toLowerCase().replace("4k", "2160p") : "1080p";
   const pttGroup = label.replace(/[^A-Za-z0-9]/g, "");
   const pttFilename = [cleanTitle, pttEp, pttRes, "WEB-DL", "H.264", "AAC"]
@@ -422,7 +411,7 @@ export function formatYaStream<
   return {
     ...stream,
     name: formattedName,
-    description: `${sourceLine}\n${titleLine}\n${metaLine}`,
+    description: `${titleLine}\n${metaLine}`,
     behaviorHints: {
       ...(stream.behaviorHints ?? {}),
       filename: pttFilename,
